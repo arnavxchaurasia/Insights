@@ -114,7 +114,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[ ]` | `V3.1, V1.4` |
 | `V3.3` | Global central-bank, market & commodity RSS seed pack (region/asset tagged) | — | `[ ]` | `V1.1` |
 | **V4** | **FII / DII Institutional Flows Vertical** *(Spec: `docs/workorders/WO-FII-DII-FLOWS.md`)* | `8.2` | | |
-| `V4.1` | `InstitutionalFlow` model + migration + `FlowsProvider` (`fake/seed/http_json/csv`) | `8.2` | `[ ]` | `7.3` |
+| `V4.1` | `InstitutionalFlow` model + migration + `FlowsProvider` (`fake/seed/http_json/csv`) | `8.2` | `[x]` | `7.3` |
 | `V4.2` | Idempotent `upsert_flows` + CLI `python -m app.flows.sync` | `8.2` | `[ ]` | `V4.1` |
 | `V4.3` | Flow analytics (`5d/20d` rolling, buy/sell streaks, regime labels) + `GET /api/flows` | `8.2` | `[ ]` | `V4.2` |
 | `V4.4` | Frontend `/flows` page (cards, bars, table, badges) + feed header link | `8.2` | `[ ]` | `V4.3` |
@@ -258,7 +258,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 > **Full detailed specification:** [docs/workorders/WO-FII-DII-FLOWS.md](file:///C:/Users/arnav/dev/market-intel/docs/workorders/WO-FII-DII-FLOWS.md)
 
-- `[ ]` **V4.1 — Schema, Migration & `FlowsProvider`:** Add `InstitutionalFlow` (`institutional_flows`, unique `(trade_date, investor_type, segment)`), Alembic migration, `FlowsProvider` (`fake`, `seed`, `http_json`, `parse_flows_csv`), and `backend/fii_dii_seed.json` (`is_sample: true`).
+- `[x]` **V4.1 — Schema, Migration & `FlowsProvider`:** Add `InstitutionalFlow` (`institutional_flows`, unique `(trade_date, investor_type, segment)`), Alembic migration, `FlowsProvider` (`fake`, `seed`, `http_json`, `parse_flows_csv`), and `backend/fii_dii_seed.json` (`is_sample: true`).
 - `[ ]` **V4.2 — Idempotent Upsert & Sync CLI:** Implement `upsert_flows()` (SQLite + Postgres safe) and `python -m app.flows.sync` (`--file` CSV/JSON import + default provider sync).
 - `[ ]` **V4.3 — Flow Analytics & `GET /api/flows`:** Pure `analytics.py` computing `5d`/`20d` rolling totals, signed buy/sell streaks, and descriptive regime labels (`"DII fully absorbing FII outflows"`, etc.), exposed via `GET /api/flows?days=30&segment=cash`.
 - `[ ]` **V4.4 — `/flows` UI & Feed Link:** Build `frontend/app/flows/page.tsx` (4 summary/streak cards, pure-Tailwind diverging bars, responsive INR Cr table, `"As of"` + `"Source"` + `"Sample Data"` + informational disclaimer) and add `/flows` nav pill in `frontend/app/page.tsx`.
@@ -370,3 +370,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-11-30 — Task V1.2 (Subscription Telemetry & Dry-Run Validator):** PASS. 68 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-11-30 — Task V1.3 (Admin Auth Guard & `/api/admin/subscriptions`):** PASS. 72 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-11-30 — Task V1.4 (`/admin` Control Plane UI):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
+- **2026-11-30 — Task V4.1 (`InstitutionalFlow` Schema, Migration & `FlowsProvider`):** PASS. 78 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`16747ab0783a`) clean.

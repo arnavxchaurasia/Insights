@@ -1,9 +1,10 @@
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -139,3 +140,27 @@ class Subscription(Base):
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
     items_24h: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class InstitutionalFlow(Base):
+    __tablename__ = "institutional_flows"
+    __table_args__ = (
+        UniqueConstraint(
+            "trade_date",
+            "investor_type",
+            "segment",
+            name="uq_flow_date_investor_segment",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trade_date: Mapped[date] = mapped_column(Date, index=True)
+    investor_type: Mapped[str] = mapped_column(String(10), index=True)
+    segment: Mapped[str] = mapped_column(String(30), index=True, default="cash")
+    gross_buy_cr: Mapped[float] = mapped_column(Float)
+    gross_sell_cr: Mapped[float] = mapped_column(Float)
+    net_cr: Mapped[float] = mapped_column(Float)
+    source_name: Mapped[str] = mapped_column(String(120))
+    source_url: Mapped[str] = mapped_column(String(500), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime)

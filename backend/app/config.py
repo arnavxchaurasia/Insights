@@ -28,5 +28,13 @@ class Settings(BaseSettings):
     admin_token: str | None = None
     allow_insecure_admin: bool = False
 
+    # Institutional flows configuration (env prefix MI_FLOWS_*)
+    flows_provider: str = "seed"  # "fake" | "seed" | "http_json"
+    flows_seed_file: Path = BACKEND_DIR / "fii_dii_seed.json"
+    flows_api_url: str | None = None
+    flows_api_key: str | None = None
+    flows_timeout_seconds: float = 20.0
+    flows_sync_on_startup: bool = False
+
 
 settings = Settings()
