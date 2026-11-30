@@ -28,7 +28,7 @@ Tests: `.venv\Scripts\python -m pytest` from `backend/`.
 
 ## Configuration
 
-Backend settings are environment variables prefixed `MI_` (or a `backend/.env` file), defined in `backend/app/config.py`. The frontend reads `API_URL` (default `http://127.0.0.1:8000`).
+Backend settings are environment variables prefixed `MI_` (or a `backend/.env` file), defined in `backend/app/config.py`. The frontend reads `NEXT_PUBLIC_API_URL` (default `http://127.0.0.1:8000`).
 
 ### Database
 

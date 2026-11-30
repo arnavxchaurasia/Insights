@@ -166,13 +166,17 @@ _PUNCT_SPLIT = re.compile(r"[^\w\s%]+")
 _NUMERIC_CANONICAL = re.compile(r"(\d+)\s*(?:points|pts|pt)", re.I)
 
 # Threshold justification:
-# A Jaccard similarity threshold of 0.50 on informative headline tokens requires that
-# at least half of the combined distinct vocabulary between two headlines matches.
-# Cross-publisher articles covering the exact same event typically share numbers, company/regulator
-# names, and key action verbs (e.g. "Sensex plunges 800 pts" vs "Sensex crashes 800 points"),
-# yielding token overlap >= 0.50. Meanwhile, different articles in the same sector (e.g.,
-# "HDFC Bank quarterly profit rises" vs "SBI reports record net profit") typically score below 0.35.
+# A similarity threshold of 0.50 on informative headline tokens (using Sørensen-Dice
+# combined with subset containment) requires substantial vocabulary overlap between two
+# headlines. Cross-publisher articles covering the exact same event typically share numbers,
+# company/regulator names, and key action verbs (e.g. "Sensex plunges 800 pts" vs "Sensex
+# crashes 800 points"), yielding similarity >= 0.50. Meanwhile, different articles in the
+# same sector (e.g. "HDFC Bank quarterly profit rises" vs "SBI reports record net profit")
+# typically score below 0.35. Short headlines (< 4 informative tokens) require >= 2 shared
+# tokens and rely solely on Sørensen-Dice (without containment) to avoid false merges.
 DEFAULT_SIMILARITY_THRESHOLD: float = 0.50
+MIN_SHARED_TOKENS: int = 2
+SHORT_HEADLINE_MIN_TOKENS: int = 4
 
 
 def normalize_title_tokens(title: str) -> set[str]:
@@ -198,23 +202,27 @@ def normalize_title_tokens(title: str) -> set[str]:
 def token_set_similarity(tokens_a: set[str], tokens_b: set[str]) -> float:
     """Calculate token-set similarity between two sets of tokens.
 
-    Combines Sørensen-Dice coefficient with subset containment to reliably group both
-    equal-length rewrites and concise vs verbose headline variants.
+    Uses Sørensen-Dice coefficient combined with subset containment when both headlines
+    have at least ``SHORT_HEADLINE_MIN_TOKENS`` informative tokens. Requires at least
+    ``MIN_SHARED_TOKENS`` shared tokens and falls back to pure Sørensen-Dice for short
+    headlines (< 4 informative tokens) so generic short titles do not falsely cluster.
     """
     if not tokens_a or not tokens_b:
         return 1.0 if tokens_a == tokens_b else 0.0
 
     intersection = len(tokens_a & tokens_b)
-    if intersection == 0:
+    if intersection < MIN_SHARED_TOKENS:
         return 0.0
 
     # Sørensen-Dice coefficient: 2 * |A ∩ B| / (|A| + |B|)
     dice = (2.0 * intersection) / (len(tokens_a) + len(tokens_b))
 
-    # Overlap / containment handles cases where one headline is a concise subset of another
     min_len = min(len(tokens_a), len(tokens_b))
-    containment = intersection / min_len if min_len > 0 else 0.0
+    if min_len < SHORT_HEADLINE_MIN_TOKENS:
+        return dice
 
+    # Overlap / containment handles cases where one headline is a concise subset of another
+    containment = intersection / min_len
     return max(dice, containment)
 
 
@@ -229,7 +237,7 @@ def find_matching_cluster(
     is greater than or equal to `threshold`, otherwise None.
     """
     tokens = normalize_title_tokens(title)
-    if not tokens:
+    if len(tokens) < MIN_SHARED_TOKENS:
         return None
 
     best_cluster_id: str | None = None

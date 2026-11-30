@@ -99,7 +99,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | **V0** | **Baseline Completion & Hygiene** | | | |
 | `V0.1` | Collapsible Impact UI on each feed article | `7.4` | `[x]` | `7.3` |
 | `V0.2` | Canonical sector taxonomy (`taxonomy.json` + `normalize_sector`) | `14.1` | `[x]` | `7.3` |
-| `V0.3` | Hygiene batch: README env var, httpx warning, short-headline cluster guard | `16.4, 17.1–17.3` | `[ ]` | `6.3` |
+| `V0.3` | Hygiene batch: README env var, httpx warning, short-headline cluster guard | `16.4, 17.1–17.3` | `[x]` | `6.3` |
 | **V1** | **Dynamic Subscriptions & Admin Control Plane (`/admin` v1)** | | | |
 | `V1.1` | `subscriptions` DB model + Alembic migration + `feeds.json` seed sync | — | `[ ]` | `7.3` |
 | `V1.2` | Subscription health telemetry + dry-run feed/source validator | — | `[ ]` | `V1.1` |
@@ -174,7 +174,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Create `backend/taxonomy.json` defining canonical Indian market sectors (e.g., `Banking`, `Financial Services`, `IT`, `Auto`, `Energy`, `Oil & Gas`, `Power & Renewables`, `Metals`, `Infrastructure`, `Cement`, `Capital Goods`, `Defence`, `Pharma & Healthcare`, `FMCG`, `Chemicals`, `Sugar & Ethanol`, `Telecom`, `Real Estate`, `Logistics`, `Textiles`, `Electronics & EMS`) and an `aliases` map (e.g., `"information technology" -> "IT"`, `"autos" -> "Auto"`). Add pure `normalize_sector(name: str) -> str | None` in `app/taxonomy.py` (cached loader, case/whitespace insensitive). Wire `tagger.py` and `impact.py` to normalize sectors via `normalize_sector` (deduping while preserving order). Unit-test aliases, unknown sectors, and case variants.
 - **Acceptance:** `"IT"`, `"Information Technology"`, and `"tech"` collapse to `"IT"`; `tagger`/`impact` store normalized sectors; all tests pass.
 
-### `[ ]` V0.3 — Review-Fix & Clustering Hygiene (`legacy 16.4, 17.1–17.3`)
+### `[x]` V0.3 — Review-Fix & Clustering Hygiene (`legacy 16.4, 17.1–17.3`)
 - **Files:** `README.md`, `backend/app/cluster.py`, `backend/tests/test_cluster.py`, `backend/pyproject.toml` or test client usage
 - **Prompt:**
   > (1) Fix `README.md` Configuration section to say `NEXT_PUBLIC_API_URL` instead of `API_URL`. (2) In `backend/app/cluster.py`, fix the docstring calling the metric "Jaccard" (it uses Sørensen-Dice + containment), and guard against very short headlines over-clustering by requiring a minimum informative-token overlap (`>= 2` shared tokens or `dice >= threshold` when a headline has `< 4` tokens). Add regression tests in `test_cluster.py`. (3) Resolve the Starlette/httpx `TestClient` deprecation warning in tests so `pytest -q` runs cleanly.
@@ -365,3 +365,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-11-16 — Task 7.3 (`ArticleImpact` + `/api/impacts`):** PASS. 51 pytest pass; ruff, mypy, `next typegen`, `tsc` clean; migration `276a9725bc9b` verified on 753-row DB.
 - **2026-11-30 — Task V0.1 (`ImpactCard` UI):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
 - **2026-11-30 — Task V0.2 (Canonical Sector Taxonomy):** PASS. 61 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
+- **2026-11-30 — Task V0.3 (Review-Fix & Clustering Hygiene):** PASS. 62 pytest pass with 0 warnings; `ruff`, `mypy`, `alembic upgrade head` clean.

@@ -21,3 +21,8 @@ module = [
 ]
 ignore_missing_imports = true
 
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
+

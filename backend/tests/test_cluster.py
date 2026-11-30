@@ -268,3 +268,31 @@ def test_api_articles_grouped_behavior(test_db_session_factory):
         assert items[2]["cluster_id"] == "cluster-a"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_short_headlines_do_not_falsely_merge():
+    """Short generic headlines must not over-cluster on single-token or subset overlap."""
+    # Single shared informative token ("sensex") -> must not merge
+    assert find_matching_cluster("Sensex jumps", [("c1", "Sensex drops")]) is None
+    assert (
+        find_matching_cluster("Sensex jumps", [("c1", "Sensex falls 500 pts on global selloff")])
+        is None
+    )
+
+    # 2-token generic headline against a verbose headline -> dice < 0.50, must not merge
+    assert (
+        find_matching_cluster(
+            "Market update",
+            [("c2", "Market update: RBI releases weekly forex reserves data and bond yields")],
+        )
+        is None
+    )
+
+    # Genuine 3-token match with >= 2 shared tokens and high Dice -> still merges
+    assert (
+        find_matching_cluster(
+            "RBI cuts rates",
+            [("c3", "RBI cuts repo rates")],
+        )
+        == "c3"
+    )
