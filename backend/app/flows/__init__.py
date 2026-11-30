@@ -1,3 +1,4 @@
+from .ingest import sync_flows, upsert_flows
 from .provider import (
     ALLOWED_FLOW_SEGMENTS,
     FakeFlowsProvider,
@@ -18,4 +19,6 @@ __all__ = [
     "SeedFlowsProvider",
     "get_flows_provider",
     "parse_flows_csv",
+    "sync_flows",
+    "upsert_flows",
 ]
