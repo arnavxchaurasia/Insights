@@ -21,7 +21,7 @@ from .ai.provider import LLMProvider
 from .cluster import assign_cluster_id
 from .config import settings
 from .db import SessionLocal
-from .models import Article, ArticleImpact, ArticleTag, Source
+from .models import Article, ArticleImpact, ArticleTag, Source, Subscription
 
 log = logging.getLogger(__name__)
 
@@ -208,20 +208,77 @@ def store_entries(
     return len(new)
 
 
-def sync_sources(session: Session) -> None:
+def _default_role_tag(feed: dict[str, Any]) -> str:
+    if feed.get("role_tag"):
+        return str(feed["role_tag"])
+    if feed.get("category") in ("regulator", "government"):
+        return "regulator"
+    return "news"
+
+
+def sync_subscriptions(session: Session, *, commit: bool = True) -> None:
     feeds = json.loads(settings.feeds_file.read_text(encoding="utf-8"))
+    by_identifier = {
+        sub.identifier: sub
+        for sub in session.scalars(select(Subscription).where(Subscription.kind == "rss"))
+    }
+    now = utcnow()
+    for feed in feeds:
+        url = feed["url"]
+        sub = by_identifier.get(url)
+        if sub is None:
+            sub = Subscription(
+                kind="rss",
+                identifier=url,
+                name=feed["name"],
+                category=feed["category"],
+                role_tag=_default_role_tag(feed),
+                enabled=feed.get("enabled", True),
+                added_by="seed",
+                created_at=now,
+            )
+            session.add(sub)
+        elif sub.added_by == "admin":
+            continue
+        else:
+            sub.name = feed["name"]
+            sub.category = feed["category"]
+            sub.role_tag = _default_role_tag(feed)
+            sub.enabled = feed.get("enabled", True)
+
+    listed = {feed["url"] for feed in feeds}
+    for identifier, sub in by_identifier.items():
+        if sub.added_by == "seed" and identifier not in listed:
+            sub.enabled = False
+    if commit:
+        session.commit()
+
+
+def sync_sources(session: Session) -> None:
+    sync_subscriptions(session, commit=False)
+    feeds = json.loads(settings.feeds_file.read_text(encoding="utf-8"))
+    admin_rss_urls = set(
+        session.scalars(
+            select(Subscription.identifier).where(
+                Subscription.kind == "rss", Subscription.added_by == "admin"
+            )
+        )
+    )
     by_url = {s.url: s for s in session.scalars(select(Source))}
     for feed in feeds:
-        source = by_url.get(feed["url"])
+        url = feed["url"]
+        if url in admin_rss_urls:
+            continue
+        source = by_url.get(url)
         if source is None:
-            source = Source(url=feed["url"])
+            source = Source(url=url)
             session.add(source)
         source.name = feed["name"]
         source.category = feed["category"]
         source.enabled = feed.get("enabled", True)
     listed = {feed["url"] for feed in feeds}
     for url, source in by_url.items():
-        if url not in listed:
+        if url not in listed and url not in admin_rss_urls:
             source.enabled = False
     session.commit()
 
