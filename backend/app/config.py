@@ -24,5 +24,9 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_timeout_seconds: float = 30.0
 
+    # Admin control plane (env prefix MI_ADMIN_* / MI_ALLOW_INSECURE_ADMIN)
+    admin_token: str | None = None
+    allow_insecure_admin: bool = False
+
 
 settings = Settings()

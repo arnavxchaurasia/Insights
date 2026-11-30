@@ -103,7 +103,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | **V1** | **Dynamic Subscriptions & Admin Control Plane (`/admin` v1)** | | | |
 | `V1.1` | `subscriptions` DB model + Alembic migration + `feeds.json` seed sync | — | `[x]` | `7.3` |
 | `V1.2` | Subscription health telemetry + dry-run feed/source validator | — | `[x]` | `V1.1` |
-| `V1.3` | Admin auth guard (`MI_ADMIN_TOKEN`) + `/api/admin/subscriptions` CRUD | — | `[ ]` | `V1.2` |
+| `V1.3` | Admin auth guard (`MI_ADMIN_TOKEN`) + `/api/admin/subscriptions` CRUD | — | `[x]` | `V1.2` |
 | `V1.4` | `/admin` UI: active subscriptions list, `+ Subscribe` form, 403/health matrix | — | `[ ]` | `V1.3` |
 | **V2** | **Security Master & Primary Exchange Filings** | | | |
 | `V2.1` | Security Master (`instruments` table: ISIN/NSE/BSE/mcap tier) + `resolve_company()` | — | `[ ]` | `V0.2` |
@@ -196,7 +196,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Track `last_latency_ms`, `consecutive_failures` (reset to `0` on `200`/`304`, increment on error), and `items_24h` on each fetch. Add `validate_subscription_candidate(kind, identifier, client=None)` supporting dry-run validation for `rss` (fetch with `httpx`, parse with `feedparser`, return `{ok, status_code, sample_titles[:3], error}` — never spoof browser User-Agent; report `403` clearly as bot-blocked). Test with `httpx.MockTransport` for `200`, `304`, `403`, and invalid XML.
 - **Acceptance:** Dry-run validator catches 403s and broken feeds cleanly offline; failure counters update accurately.
 
-### `[ ]` V1.3 — Admin Auth Guard & `/api/admin/subscriptions` Endpoints
+### `[x]` V1.3 — Admin Auth Guard & `/api/admin/subscriptions` Endpoints
 - **Files:** `backend/app/config.py`, `backend/app/admin.py` (new router), `backend/app/main.py`, `backend/tests/test_admin.py`
 - **Prompt:**
   > Add `admin_token: str | None = None` (`MI_ADMIN_TOKEN`) to `Settings`. Create FastAPI router `/api/admin` protected by dependency `require_admin`: if `MI_ADMIN_TOKEN` is set, require `X-Admin-Token` header match (`401`/`403` otherwise); if unset in local dev, allow only when `MI_ALLOW_INSECURE_ADMIN=true` (default `false` → `503 Admin disabled until MI_ADMIN_TOKEN set`). Add endpoints: `GET /api/admin/subscriptions`, `POST /api/admin/subscriptions/validate`, `POST /api/admin/subscriptions`, `PATCH /api/admin/subscriptions/{id}` (toggle `enabled`, update `poll_interval_sec`), `DELETE /api/admin/subscriptions/{id}` (admin-added only). Allow `POST`/`PATCH`/`DELETE` in CORS only for configured `cors_origins`. Test auth & CRUD thoroughly.
@@ -368,3 +368,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-11-30 — Task V0.3 (Review-Fix & Clustering Hygiene):** PASS. 62 pytest pass with 0 warnings; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-11-30 — Task V1.1 (`subscriptions` Registry & Migration):** PASS. 66 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`bbca7a9a6929`) clean.
 - **2026-11-30 — Task V1.2 (Subscription Telemetry & Dry-Run Validator):** PASS. 68 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
+- **2026-11-30 — Task V1.3 (Admin Auth Guard & `/api/admin/subscriptions`):** PASS. 72 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.

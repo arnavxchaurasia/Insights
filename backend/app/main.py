@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session, joinedload
 
+from .admin import router as admin_router
 from .config import settings
 from .db import SessionLocal, get_session, run_migrations
 from .ingest import run_ingest, sync_sources
@@ -49,9 +50,10 @@ app = FastAPI(title="Market Intel API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
+app.include_router(admin_router)
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
