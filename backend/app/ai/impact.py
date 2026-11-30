@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..taxonomy import canonical_sectors, normalize_sector
 from .provider import LLMProvider
 
 log = logging.getLogger(__name__)
@@ -29,7 +30,10 @@ class SectorImpact(BaseModel):
         s = str(v).strip()
         if not s:
             raise ValueError("sector cannot be empty")
-        return s
+        canonical = normalize_sector(s)
+        if canonical is None:
+            raise ValueError(f"unknown sector: {s}")
+        return canonical
 
     @field_validator("direction", mode="before")
     @classmethod
@@ -47,12 +51,45 @@ class SectorImpact(BaseModel):
         return s
 
 
+def _dedupe_sector_impacts(items: list[SectorImpact]) -> list[SectorImpact]:
+    seen: set[str] = set()
+    deduped: list[SectorImpact] = []
+    for item in items:
+        if item.sector not in seen:
+            seen.add(item.sector)
+            deduped.append(item)
+    return deduped
+
+
+def _filter_valid_raw_impacts(raw_items: object) -> object:
+    if not isinstance(raw_items, list):
+        return raw_items
+    kept: list[object] = []
+    for entry in raw_items:
+        if isinstance(entry, dict) and isinstance(entry.get("sector"), str):
+            if normalize_sector(entry["sector"]) is None:
+                log.warning("Unknown sector dropped in impact: %s", entry["sector"])
+                continue
+        kept.append(entry)
+    return kept
+
+
 class ImpactResult(BaseModel):
     first_order: list[SectorImpact] = Field(min_length=1)
     second_order: list[SectorImpact] = Field(default_factory=list)
     horizon: Horizon
     confidence: float
     evidence: str
+
+    @field_validator("first_order", "second_order", mode="before")
+    @classmethod
+    def drop_unknown_raw_sectors(cls, v: object) -> object:
+        return _filter_valid_raw_impacts(v)
+
+    @field_validator("first_order", "second_order", mode="after")
+    @classmethod
+    def dedupe_by_sector(cls, v: list[SectorImpact]) -> list[SectorImpact]:
+        return _dedupe_sector_impacts(v)
 
     @field_validator("horizon", mode="before")
     @classmethod
@@ -86,7 +123,9 @@ class ImpactResult(BaseModel):
         return s
 
 
-IMPACT_SYSTEM_PROMPT = """You are an Indian financial market analyst analyzing policy,
+_CANONICAL_SECTORS_STR = ", ".join(canonical_sectors())
+
+IMPACT_SYSTEM_PROMPT = f"""You are an Indian financial market analyst analyzing policy,
 government capex, commodity, and capital flow developments.
 Your task is to infer first-order and second-order transmission channels to market sectors.
 
@@ -94,19 +133,21 @@ Public product → informational only. Describe impact ("this affects sector X")
 NEVER give buy/sell calls or stock recommendations (SEBI compliance).
 
 Respond ONLY with a valid JSON object matching this schema:
-{
+{{
   "first_order": [
-    {"sector": "<sector_name>", "direction": "up|down|mixed", "why": "<concise reason>"}
+    {{"sector": "<sector_name>", "direction": "up|down|mixed", "why": "<concise reason>"}}
   ],
   "second_order": [
-    {"sector": "<sector_name>", "direction": "up|down|mixed", "why": "<indirect effect>"}
+    {{"sector": "<sector_name>", "direction": "up|down|mixed", "why": "<indirect effect>"}}
   ],
   "horizon": "immediate|1-4q|multi-year",
   "confidence": <float between 0.0 and 1.0>,
   "evidence": "<specific factual quote or data point from the article>"
-}
+}}
 
 Definitions:
+- sector: MUST be chosen ONLY from these canonical sector names:
+  {_CANONICAL_SECTORS_STR}.
 - first_order: Direct beneficiaries or impacted sectors (e.g. road budget -> Infrastructure).
   At least one required.
 - second_order: Indirect, downstream beneficiaries or casualties (e.g. infra capex -> Cement).

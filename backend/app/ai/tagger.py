@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..taxonomy import canonical_sectors, normalize_sector
 from .provider import LLMProvider
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,28 @@ class TagResult(BaseModel):
                 return clean_v
         return "other"
 
-    @field_validator("sector", "companies", mode="before")
+    @field_validator("sector", mode="before")
+    @classmethod
+    def normalize_sector_list(cls, v: object) -> list[str]:
+        if isinstance(v, list):
+            raw = [str(item).strip() for item in v if str(item).strip()]
+        elif isinstance(v, str) and v.strip():
+            raw = [v.strip()]
+        else:
+            raw = []
+        seen: set[str] = set()
+        result: list[str] = []
+        for item in raw:
+            canonical = normalize_sector(item)
+            if canonical is None:
+                log.warning("Unknown sector dropped in tagger: %s", item)
+                continue
+            if canonical not in seen:
+                seen.add(canonical)
+                result.append(canonical)
+        return result
+
+    @field_validator("companies", mode="before")
     @classmethod
     def ensure_str_list(cls, v: object) -> list[str]:
         if isinstance(v, list):
@@ -55,17 +77,20 @@ class TagResult(BaseModel):
         return []
 
 
-TAG_SYSTEM_PROMPT = """You are an Indian financial market analyst classifying news articles.
+_CANONICAL_SECTORS_STR = ", ".join(canonical_sectors())
+
+TAG_SYSTEM_PROMPT = f"""You are an Indian financial market analyst classifying news articles.
 Respond ONLY with a valid JSON object matching this schema:
-{
+{{
   "sector": ["<sector_name>", ...],
   "event_type": "<one allowed event_type>",
   "companies": ["<company_name_or_ticker>", ...]
-}
+}}
 
 Guidelines:
-- sector: Indian market sectors impacted (e.g. Banking, IT, Auto, Energy, FMCG,
-  Pharma, Metals, Infrastructure, Real Estate, Telecom, Defence). Empty list [] if macro.
+- sector: Pick sector values ONLY from this canonical Indian market sector list:
+  {_CANONICAL_SECTORS_STR}.
+  Empty list [] if macro or none apply.
 - event_type: strictly one of: policy, govt_capex, commodity, flows, earnings,
   corporate_action, macro, other.
 - companies: mentioned listed companies or major entities (e.g. HDFC Bank, Reliance,

@@ -18,6 +18,7 @@ from .config import settings
 from .db import SessionLocal, get_session, run_migrations
 from .ingest import run_ingest, sync_sources
 from .models import Article, ArticleImpact, ArticleTag, Source
+from .taxonomy import normalize_sector
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -153,6 +154,7 @@ def list_articles(
     offset: Annotated[int, Query(ge=0)] = 0,
     group: bool = False,
 ) -> ArticlePage:
+    normalized_sector = (normalize_sector(sector) or sector.strip()) if sector else ""
     if group:
         group_key = func.coalesce(Article.cluster_id, cast(Article.id, String))
         sub = select(
@@ -171,12 +173,12 @@ def list_articles(
             sub = sub.where(Article.source_id == source_id)
         if q and q.strip():
             sub = sub.where(Article.title.icontains(q.strip(), autoescape=True))
-        if event_type or sector:
+        if event_type or normalized_sector:
             sub = sub.join(ArticleTag, ArticleTag.article_id == Article.id)
             if event_type:
                 sub = sub.where(ArticleTag.event_type == event_type)
-            if sector:
-                sub = sub.where(ArticleTag.sectors_json.like(f'%"{sector}"%'))
+            if normalized_sector:
+                sub = sub.where(ArticleTag.sectors_json.like(f'%"{normalized_sector}"%'))
 
         subq = sub.subquery()
         stmt = (
@@ -207,12 +209,12 @@ def list_articles(
         stmt = stmt.where(Article.source_id == source_id)
     if q and q.strip():
         stmt = stmt.where(Article.title.icontains(q.strip(), autoescape=True))
-    if event_type or sector:
+    if event_type or normalized_sector:
         stmt = stmt.join(ArticleTag, ArticleTag.article_id == Article.id)
         if event_type:
             stmt = stmt.where(ArticleTag.event_type == event_type)
-        if sector:
-            stmt = stmt.where(ArticleTag.sectors_json.like(f'%"{sector}"%'))
+        if normalized_sector:
+            stmt = stmt.where(ArticleTag.sectors_json.like(f'%"{normalized_sector}"%'))
     stmt = (
         stmt.order_by(Article.published_at.desc(), Article.id.desc())
         .limit(limit + 1)
