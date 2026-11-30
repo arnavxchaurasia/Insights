@@ -102,7 +102,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V0.3` | Hygiene batch: README env var, httpx warning, short-headline cluster guard | `16.4, 17.1–17.3` | `[x]` | `6.3` |
 | **V1** | **Dynamic Subscriptions & Admin Control Plane (`/admin` v1)** | | | |
 | `V1.1` | `subscriptions` DB model + Alembic migration + `feeds.json` seed sync | — | `[x]` | `7.3` |
-| `V1.2` | Subscription health telemetry + dry-run feed/source validator | — | `[ ]` | `V1.1` |
+| `V1.2` | Subscription health telemetry + dry-run feed/source validator | — | `[x]` | `V1.1` |
 | `V1.3` | Admin auth guard (`MI_ADMIN_TOKEN`) + `/api/admin/subscriptions` CRUD | — | `[ ]` | `V1.2` |
 | `V1.4` | `/admin` UI: active subscriptions list, `+ Subscribe` form, 403/health matrix | — | `[ ]` | `V1.3` |
 | **V2** | **Security Master & Primary Exchange Filings** | | | |
@@ -190,7 +190,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Add `Subscription` model (`subscriptions` table) in `app/models.py`: `id`, `kind` (`rss | bse_filings | nse_filings | x_account | market_tick`), `name`, `identifier` (unique with `kind`), `category`, `role_tag` (`news | regulator | exchange | company_ir | analyst | macro`), `poll_interval_sec` (default `900`), `enabled` (`bool`), `added_by` (`seed | admin`), `etag`, `last_modified`, `last_fetched_at`, `last_status`, `last_latency_ms`, `consecutive_failures` (`int = 0`), `items_24h` (`int = 0`), `created_at`. Create Alembic migration chained from head. Update `sync_sources` (or add `sync_subscriptions`) to seed `feeds.json` entries as `kind="rss", added_by="seed"` without overwriting `added_by="admin"` rows. Keep existing `/api/sources` backwards-compatible.
 - **Acceptance:** Migration upgrades cleanly; `feeds.json` seeds into `subscriptions`; admin-added rows survive restarts; existing tests pass.
 
-### `[ ]` V1.2 — Subscription Health Telemetry & Dry-Run Validator
+### `[x]` V1.2 — Subscription Health Telemetry & Dry-Run Validator
 - **Files:** `backend/app/subscriptions.py` (new), `backend/app/ingest.py`, `backend/tests/test_subscriptions.py`
 - **Prompt:**
   > Track `last_latency_ms`, `consecutive_failures` (reset to `0` on `200`/`304`, increment on error), and `items_24h` on each fetch. Add `validate_subscription_candidate(kind, identifier, client=None)` supporting dry-run validation for `rss` (fetch with `httpx`, parse with `feedparser`, return `{ok, status_code, sample_titles[:3], error}` — never spoof browser User-Agent; report `403` clearly as bot-blocked). Test with `httpx.MockTransport` for `200`, `304`, `403`, and invalid XML.
@@ -367,3 +367,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-11-30 — Task V0.2 (Canonical Sector Taxonomy):** PASS. 61 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-11-30 — Task V0.3 (Review-Fix & Clustering Hygiene):** PASS. 62 pytest pass with 0 warnings; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-11-30 — Task V1.1 (`subscriptions` Registry & Migration):** PASS. 66 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`bbca7a9a6929`) clean.
+- **2026-11-30 — Task V1.2 (Subscription Telemetry & Dry-Run Validator):** PASS. 68 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.

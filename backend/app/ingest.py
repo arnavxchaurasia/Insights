@@ -4,6 +4,7 @@ import html
 import json
 import logging
 import re
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from .cluster import assign_cluster_id
 from .config import settings
 from .db import SessionLocal
 from .models import Article, ArticleImpact, ArticleTag, Source, Subscription
+from .subscriptions import update_subscription_telemetry
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +83,8 @@ class FetchResult:
     entries: list = field(default_factory=list)
     etag: str | None = None
     last_modified: str | None = None
+    latency_ms: int | None = None
+    ok: bool = False
 
 
 def fetch_feed(
@@ -91,28 +95,51 @@ def fetch_feed(
         headers["If-None-Match"] = etag
     if last_modified:
         headers["If-Modified-Since"] = last_modified
+    started = time.perf_counter()
     try:
         response = client.get(url, headers=headers)
     except httpx.HTTPError as exc:
+        latency_ms = max(0, round((time.perf_counter() - started) * 1000))
         return FetchResult(
-            status=f"error: {type(exc).__name__}", etag=etag, last_modified=last_modified
+            status=f"error: {type(exc).__name__}",
+            etag=etag,
+            last_modified=last_modified,
+            latency_ms=latency_ms,
+            ok=False,
         )
+    latency_ms = max(0, round((time.perf_counter() - started) * 1000))
     if response.status_code == 304:
-        return FetchResult(status="not modified", etag=etag, last_modified=last_modified)
+        return FetchResult(
+            status="not modified",
+            etag=etag,
+            last_modified=last_modified,
+            latency_ms=latency_ms,
+            ok=True,
+        )
     if response.status_code != 200:
         return FetchResult(
-            status=f"error: HTTP {response.status_code}", etag=etag, last_modified=last_modified
+            status=f"error: HTTP {response.status_code}",
+            etag=etag,
+            last_modified=last_modified,
+            latency_ms=latency_ms,
+            ok=False,
         )
     parsed = feedparser.parse(response.content)
     if not parsed.entries:
         return FetchResult(
-            status="error: no entries parsed", etag=etag, last_modified=last_modified
+            status="error: no entries parsed",
+            etag=etag,
+            last_modified=last_modified,
+            latency_ms=latency_ms,
+            ok=False,
         )
     return FetchResult(
         status="ok",
         entries=parsed.entries,
         etag=response.headers.get("ETag"),
         last_modified=response.headers.get("Last-Modified"),
+        latency_ms=latency_ms,
+        ok=True,
     )
 
 
@@ -300,12 +327,30 @@ def run_ingest() -> dict[str, int]:
                 pool.map(lambda s: fetch_feed(client, s.url, s.etag, s.last_modified), sources)
             )
         provider = get_llm_provider()
+        subs_by_url = {
+            sub.identifier: sub
+            for sub in session.scalars(select(Subscription).where(Subscription.kind == "rss"))
+        }
         for source, result in zip(sources, results, strict=True):
             added = store_entries(session, source, result.entries, provider)
+            now = utcnow()
             source.etag = result.etag
             source.last_modified = result.last_modified
-            source.last_fetched_at = utcnow()
+            source.last_fetched_at = now
             source.last_status = result.status
+            sub = subs_by_url.get(source.url)
+            if sub is not None:
+                update_subscription_telemetry(
+                    session,
+                    sub,
+                    ok=result.ok,
+                    status=result.status,
+                    latency_ms=result.latency_ms,
+                    now=now,
+                    etag=result.etag,
+                    last_modified=result.last_modified,
+                    source_id=source.id,
+                )
             session.commit()
             counts[source.name] = added
             log.info("%s: %s, %d new", source.name, result.status, added)
