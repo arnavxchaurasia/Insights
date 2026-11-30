@@ -82,7 +82,15 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
             Indian market, economy and policy news in one place. Times are in IST.
           </p>
         </div>
-        <NotificationBell />
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/admin"
+            className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            Admin
+          </Link>
+          <NotificationBell />
+        </div>
       </header>
       <Suspense fallback={<p className="py-12 text-center text-sm text-zinc-500">Loading…</p>}>
         <Feed searchParams={searchParams} />
