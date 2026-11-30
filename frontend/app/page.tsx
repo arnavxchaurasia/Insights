@@ -75,7 +75,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Market Intel</h1>
           <p className="mt-1 text-sm text-zinc-500">
@@ -83,6 +83,12 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/flows"
+            className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            FII / DII Flows
+          </Link>
           <Link
             href="/admin"
             className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
