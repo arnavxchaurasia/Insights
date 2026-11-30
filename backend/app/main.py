@@ -17,10 +17,12 @@ from sqlalchemy.orm import Session, joinedload
 from .admin import router as admin_router
 from .config import settings
 from .db import SessionLocal, get_session, run_migrations
+from .flows import FlowsResponse, build_flows_response, sync_flows
 from .ingest import run_ingest, sync_sources
-from .models import Article, ArticleImpact, ArticleTag, Source
+from .models import Article, ArticleImpact, ArticleTag, InstitutionalFlow, Source
 from .taxonomy import normalize_sector
 
+log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
 
@@ -29,6 +31,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     run_migrations()
     with SessionLocal() as session:
         sync_sources(session)
+        if settings.flows_sync_on_startup:
+            try:
+                sync_flows(session)
+            except Exception as exc:
+                log.warning("Startup flows sync failed: %s", exc)
     scheduler = None
     if settings.run_scheduler:
         scheduler = BackgroundScheduler(timezone="UTC")
@@ -245,6 +252,38 @@ def get_impact(
         evidence=impact.evidence,
         created_at=impact.created_at,
     )
+
+
+@app.get("/api/flows", response_model=FlowsResponse)
+def get_flows(
+    session: SessionDep,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    segment: Annotated[str, Query(max_length=30)] = "cash",
+) -> FlowsResponse:
+    clean_segment = segment.strip().lower() or "cash"
+    recent_dates = list(
+        session.scalars(
+            select(InstitutionalFlow.trade_date)
+            .where(InstitutionalFlow.segment == clean_segment)
+            .distinct()
+            .order_by(InstitutionalFlow.trade_date.desc())
+            .limit(days)
+        )
+    )
+    if not recent_dates:
+        return build_flows_response([], segment=clean_segment)
+
+    rows = list(
+        session.scalars(
+            select(InstitutionalFlow)
+            .where(
+                InstitutionalFlow.segment == clean_segment,
+                InstitutionalFlow.trade_date.in_(recent_dates),
+            )
+            .order_by(InstitutionalFlow.trade_date.desc(), InstitutionalFlow.investor_type)
+        )
+    )
+    return build_flows_response(list(rows), segment=clean_segment)
 
 
 def _to_notification(article: Article) -> dict:

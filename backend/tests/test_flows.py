@@ -1,26 +1,32 @@
-from datetime import UTC, date, datetime
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.config import BACKEND_DIR, Settings, settings
-from app.db import Base, make_engine, run_migrations
+from app.db import Base, get_session, make_engine, run_migrations
 from app.flows import (
     FakeFlowsProvider,
     FlowRecord,
     HttpJsonFlowsProvider,
     SeedFlowsProvider,
+    build_flows_response,
+    classify_flow_regime,
     get_flows_provider,
     parse_flows_csv,
     sync_flows,
     upsert_flows,
 )
 from app.flows import sync as flows_sync_cli
+from app.main import app
 from app.models import InstitutionalFlow
 
 
@@ -331,3 +337,159 @@ def test_flows_sync_cli_csv_and_default_seed(
     rc2 = flows_sync_cli.main([])
     assert rc2 == 0
     assert "inserted=20 updated=0" in capsys.readouterr().out
+
+
+def test_analytics_empty_and_regime_labels() -> None:
+    empty = build_flows_response([], segment="cash")
+    assert empty.as_of is None
+    assert empty.items == []
+    assert empty.summary.rolling_5d_fii_cr is None
+    assert empty.summary.rolling_20d_dii_cr is None
+    assert empty.summary.fii_streak_days == 0
+    assert empty.summary.dii_streak_days == 0
+    assert empty.summary.regime_label == "Insufficient data"
+
+    assert classify_flow_regime(None, None) == "Insufficient data"
+    assert classify_flow_regime(100.0, 200.0) == "Synchronized institutional inflows"
+    assert classify_flow_regime(-100.0, -200.0) == "Synchronized institutional outflows"
+    assert classify_flow_regime(-300.0, 450.0) == "DII fully absorbing FII outflows"
+    assert classify_flow_regime(-500.0, 200.0) == "FII selling partially offset by DII buying"
+    assert classify_flow_regime(400.0, -150.0) == "FII inflows outpacing DII selling"
+    assert classify_flow_regime(100.0, -350.0) == "DII selling outpacing FII inflows"
+    assert classify_flow_regime(0.0, 100.0) == "Balanced / mixed flows"
+
+
+def test_analytics_rolling_windows_and_streaks() -> None:
+    start = date(2026, 11, 1)
+    records: list[FlowRecord] = []
+    # Build 22 days: first 18 days FII=+100, DII=+50; last 4 days FII=-200, DII=+300
+    for idx in range(22):
+        day = start + timedelta(days=idx)
+        fii_net = 100.0 if idx < 18 else -200.0
+        dii_net = 50.0 if idx < 19 else 300.0
+        records.append(
+            FlowRecord(
+                trade_date=day,
+                investor_type="FII",
+                gross_buy_cr=max(fii_net, 0.0) + 500.0,
+                gross_sell_cr=max(-fii_net, 0.0) + 500.0,
+                source_name="Test",
+            )
+        )
+        records.append(
+            FlowRecord(
+                trade_date=day,
+                investor_type="DII",
+                gross_buy_cr=dii_net + 500.0,
+                gross_sell_cr=500.0,
+                source_name="Test",
+            )
+        )
+
+    resp = build_flows_response(records)  # type: ignore[arg-type]
+    assert resp.as_of == start + timedelta(days=21)
+    assert resp.items[0].trade_date == start + timedelta(days=21)  # newest-first
+    assert resp.items[-1].trade_date == start
+    assert resp.summary.fii_streak_days == -4
+    assert resp.summary.dii_streak_days == 22
+    # Last 5 days FII: 1 day of +100, 4 days of -200 -> -700
+    assert resp.summary.rolling_5d_fii_cr == -700.0
+    # Last 20 days FII: 16 days of +100, 4 days of -200 -> +800
+    assert resp.summary.rolling_20d_fii_cr == 800.0
+    # Last 5 days DII: 2 days of +50, 3 days of +300 -> +1000
+    assert resp.summary.rolling_5d_dii_cr == 1000.0
+    assert resp.summary.regime_label == "DII fully absorbing FII outflows"
+
+
+def test_api_get_flows_empty_and_populated() -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+
+    def override() -> Iterator[Session]:
+        with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    client = TestClient(app)
+    try:
+        empty_res = client.get("/api/flows")
+        assert empty_res.status_code == 200
+        empty_data = empty_res.json()
+        assert empty_data["as_of"] is None
+        assert empty_data["items"] == []
+        assert empty_data["summary"]["regime_label"] == "Insufficient data"
+
+        with factory() as session:
+            upsert_flows(
+                session,
+                [
+                    FlowRecord(
+                        trade_date=date(2026, 11, 26),
+                        investor_type="FII",
+                        segment="cash",
+                        gross_buy_cr=1000.0,
+                        gross_sell_cr=1300.0,
+                        source_name="Sample Seed",
+                        is_sample=True,
+                    ),
+                    FlowRecord(
+                        trade_date=date(2026, 11, 26),
+                        investor_type="DII",
+                        segment="cash",
+                        gross_buy_cr=1400.0,
+                        gross_sell_cr=1000.0,
+                        source_name="Sample Seed",
+                        is_sample=True,
+                    ),
+                    FlowRecord(
+                        trade_date=date(2026, 11, 27),
+                        investor_type="FII",
+                        segment="cash",
+                        gross_buy_cr=1500.0,
+                        gross_sell_cr=1200.0,
+                        source_name="Sample Seed",
+                        is_sample=True,
+                    ),
+                    FlowRecord(
+                        trade_date=date(2026, 11, 27),
+                        investor_type="DII",
+                        segment="cash",
+                        gross_buy_cr=1100.0,
+                        gross_sell_cr=900.0,
+                        source_name="Sample Seed",
+                        is_sample=True,
+                    ),
+                    FlowRecord(
+                        trade_date=date(2026, 11, 27),
+                        investor_type="FII",
+                        segment="index_futures",
+                        gross_buy_cr=500.0,
+                        gross_sell_cr=400.0,
+                        source_name="Futures Feed",
+                        is_sample=False,
+                    ),
+                ],
+            )
+
+        res = client.get("/api/flows?days=1&segment=cash")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["segment"] == "cash"
+        assert data["as_of"] == "2026-11-27"
+        assert data["is_sample"] is True
+        assert data["source_name"] == "Sample Seed"
+        assert len(data["items"]) == 1
+        assert data["items"][0]["fii_net_cr"] == 300.0
+        assert data["items"][0]["dii_net_cr"] == 200.0
+        assert data["items"][0]["combined_net_cr"] == 500.0
+        assert data["summary"]["regime_label"] == "Synchronized institutional inflows"
+
+        fut = client.get("/api/flows?segment=index_futures")
+        assert fut.status_code == 200
+        assert fut.json()["is_sample"] is False
+        assert len(fut.json()["items"]) == 1
+    finally:
+        app.dependency_overrides.clear()
