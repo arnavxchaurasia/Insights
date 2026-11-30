@@ -1,822 +1,367 @@
-# Market Intel — Work Order & Build Tracker
+# Market Intel (`Insights`) — Master Work Order & Vertical Build Tracker
 
-Last updated: 2026-11-15
+Last updated: 2026-11-30  
+Repo: `arnavxchaurasia/Insights` · Local clone: `C:\Users\arnav\dev\market-intel`
 
-A living, trackable plan for building Market Intel end to end with good
-engineering practice. It is written to be executed by an **AI coding agent**:
-every task carries a self-contained, copy-paste **prompt** so the agent has all
-the context it needs, plus **acceptance criteria** so you can tell when it is done.
+A single, living, trackable master plan for **Market Intel** (`Insights`), structured **by vertical** and broken into **small, atomic tasks** designed for execution by low-tier coding LLMs and verified by the Orchestrator.
 
-> **Current status (2026-11-15).** The code is a git repo pushed to the **public
-> GitHub repo `arnavxchaurasia/Insights`** (https://github.com/arnavxchaurasia/Insights).
-> GitHub Actions CI runs on push to `main` and every PR and is **green**. Local
-> clone: `C:\Users\arnav\dev\market-intel`.
+> **Foundation Already Complete (`main` @ `7bf1d00`):**
+> Phase 1 (RSS ingestion, feed UI, SSE bell), `6.1` (moved out of OneDrive), `6.2` (Postgres support), `6.3` (story clustering), `6.4` (GitHub Actions CI), `H1–H4` (Ruff, mypy, Alembic migrations, pinned deps), `7.1` (`LLMProvider`), `7.2` (`ArticleTag`), `7.3` (`ArticleImpact` + `/api/impacts`).
 >
-> **IMPORTANT — layout:** the project is the **repo root**. `backend/` and
-> `frontend/` sit at the top level; there is **no** `market-intel/` wrapper folder
-> anymore. Any path in this document written as `market-intel/backend/...` means
-> `backend/...` from the repo root.
->
-> Done: Phase 1 (feed + SSE bell), **6.1** (out of OneDrive), **6.2** (Postgres),
-> **6.3** (story de-duplication), **6.4** (CI), **7.1** (model-provider interface),
-> **H1–H4** (Ruff, mypy, Alembic migrations, pinned deps — all via PRs #1–#4,
-> verified 2026-11-15).
->
-> **BUILD ORDER (decided 2026-11-15): build the product fully first, deploy last.**
-> Deployment (6.5a/6.5b) is **DEFERRED** — do it only after Phases 2–4 are done.
-> **Next task → 7.4 (Impact UI on each article).** Then work straight
-> through Phase 2 → Phase 3 → Phase 4, and come back to 6.5 at the very end.
->
-> Phase 2 is the AI layer but is **not blocked** on choosing or paying for a model:
-> every AI task is built behind a swappable `LLMProvider` and tested with a
-> `FakeProvider` (tests never hit a real model). The real model endpoint + key
-> (decision C) and hosting (decision D) are both wired in later. The Progress
-> tracker (section 4) is the source of truth.
->
-> **Engineering hardening (NEW — section 12).** Features alone are not "end to end".
-> Section 12 adds the production-grade engineering scaffolding (migrations, linting,
-> typing, pinned deps, rate limiting, security headers, observability, branch
-> protection, …) as trackable tasks. **Do the P1 items there interleaved with the
-> feature work, not all at the end.** In particular, do **H3 (Alembic migrations)
-> and H1/H2 (Ruff + mypy) BEFORE 7.2**, because 7.2/7.3/8.x each add new tables —
-> adopting migrations now avoids reworking the hand-written `ALTER TABLE` hack
-> later. Suggested order: H1, H2, H4, H3 → then 7.2 onward, folding in the rest of
-> section 12 as you go.
->
-> **More scope added (sections 14–17):** **Phase 5 (§14)** is the cross-impact
-> intelligence layer — the product's core thesis — built on Phase 2 impacts (do
-> after 7.3). **Phase 6 (§15)** is public-launch readiness (methodology/disclaimer
-> page, SEO, a11y) — do before deploy. **§16** is a data-ops backlog and **§17** a
-> small review-fix backlog; pick these up opportunistically.
+> **Next Active Tasks:** Finish **`V0` (Impact UI + Taxonomy + Hygiene)**, then execute **`V1` (Dynamic Subscriptions + `/admin` v1)** and **`V4` (FII/DII Flows)** in parallel or sequence, followed by **`V2` → `V3` → `V5–V10`**. Deployment (`V12.4`) stays **DEFERRED** until core intelligence verticals are built.
 
 ---
 
-## 0. How to use this document
+## 0. How to Use This Document
 
-1. Work **top to bottom**, one task at a time. Do not skip ahead — later tasks
-   assume earlier ones are done.
-2. For each task: first paste the **System preamble** (section 3) into your model,
-   then paste that task's **Prompt**.
-3. When the model is finished, check the **Acceptance criteria**. Only then tick
-   the box `[x]` in this file and in the **Progress tracker** (section 4).
-4. If a task says **STOP and ask** about something, do not let the model guess —
-   bring the question to a human.
-5. Keep every change small. One task = one focused change = one commit.
+1. **Pick one atomic task at a time** whose dependencies are `[x]`. Do not combine multiple tasks into one PR.
+2. **Give the worker LLM:** (a) the **System Preamble (§3)**, (b) the **Task block** (plus any linked detailed spec under `docs/workorders/`).
+3. **Orchestrator verification gate:** Never tick `[x]` until the Orchestrator checks the diff and sees all local CI commands pass (`ruff`, `mypy`, `alembic upgrade head`, `pytest`, `npm run lint`, `next typegen`, `tsc`).
+4. **STOP & ask** on `[!]` items or any task requiring external API keys, paid feeds, or product decisions (§17).
 
-Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked.
+Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked on human decision/credentials.
 
 ---
 
-## 1. Product principles (never violate)
+## 1. Product Principles (Never Violate)
 
-- **Public product → informational only.** Describe impact ("this affects sector
-  X"). Never give buy/sell calls on specific stocks (SEBI research-analyst rules).
-- **Store light.** Only headline + short snippet + link back to the publisher.
-- **No bot-spoofing.** Do not disguise the reader as a browser to beat a site that
-  blocks bots. Find a permitted source, license a feed, or STOP and ask.
-- **AI output always carries its sources and a confidence level.** Never show a
-  bare inference.
-- **No invented data.** No made-up prices, dates, or figures. Always show "as of".
+- **Public product → informational only (SEBI compliance).** Describe sector/theme transmission and disclosed company exposures. NEVER issue buy/sell calls or stock tips.
+- **No invented data.** Every figure, date, and company-to-theme linkage must cite a primary source (`source_url`, filing, or `"Sample Seed"` flag) and an `"As of"` date.
+- **No bot-spoofing / no bypassing 403s.** Never disguise HTTP clients as browsers or use browser automation (`bxw`, Playwright, etc.) to defeat 403/anti-bot walls. Use official feeds, primary exchange announcements, licensed APIs, or human-curated seeds.
+- **Store light.** For third-party news, store headline + short snippet (300 chars) + link back to publisher.
+- **Offline-testable by default.** Every external dependency (LLM, X/Twitter, Exchange Filings, Market Ticks, FII/DII) sits behind a swappable provider interface with a `Fake*` implementation for tests.
 
 ---
 
-## 2. Architecture & tech stack
+## 2. Target Architecture (4 Layers + FDE Calibration)
 
 ```
-RSS / data sources ──▶ Ingestion (Python) ──▶ Postgres ──▶ FastAPI ──▶ Next.js UI
-                                                   ▲
-                                   AI enrichment (hosted open-source model)
+┌─────────────────────────────────────────────────────────────────────────┐
+│ LAYER 0: INGESTION & DYNAMIC SUBSCRIPTIONS (DB-backed registry)         │
+│  • RSS (India + Global)  • BSE/NSE Filings  • X API v2  • Market/Flows  │
+└───────────────┬─────────────────────────────┬───────────────────────────┘
+                ▼                             ▼
+┌───────────────────────────────┐ ┌───────────────────────────────────────┐
+│ LAYER 1: NEWS & SOCIAL AGENTS │ │ LAYER 2: MARKET, GRAPH & STATE AGENTS │
+│ • Tagger + Clustering         │ │ • Security Master (instruments)       │
+│ • Impact (1st / 2nd order)    │ │ • FII/DII Flows + Streaks + Regime    │
+│ • Demand & Order Radar        │ │ • Macro/VIX/Global/Commodities        │
+│ • Policy & RBI/SEBI Agent     │ │ • Corp Actions / Dividends / Insiders │
+│ • Credit & Tariff Monitor     │ │ • Durable Research DAG + Supply Graph │
+└───────────────┬───────────────┘ └───────────┬───────────────────────────┘
+                └──────────────┬──────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ LAYER 3: MAIN SYNTHESIS ENGINE ("Findings" + Smart Bell)                │
+│  • Correlates L1 + L2  • Contradiction Check  • Significance Gate       │
+│  • Emits persisted `Finding` → rings SSE Notification Bell              │
+└──────────────────────────────┬──────────────────────────────────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ LAYER 4: ADMIN OBSERVABILITY + FDE CALIBRATION                          │
+│  • /admin: Source Health, +Subscribe, LLM Dead-Letters, Graph Queue     │
+│  • Retention/TTL Compaction  • Narrative Velocity  • T+5/20/60 Outcomes │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Backend:** Python 3.14, FastAPI, SQLAlchemy 2.x, APScheduler, httpx, feedparser.
-- **Database:** SQLite for local dev, Postgres in production (one env var switch).
-- **Frontend:** Next.js (App Router, TypeScript), Tailwind CSS.
-- **Real-time:** Server-Sent Events (SSE) from FastAPI → a React hook in the UI.
-- **AI:** one hosted open-source model behind a single swappable interface.
+---
+
+## 3. System Preamble (Paste into Worker LLM First, Every Session)
+
+> You are working on **Market Intel (`arnavxchaurasia/Insights`)**, a FastAPI + Next.js app. Follow these rules strictly:
+> - **Layout:** Repo root is `C:\Users\arnav\dev\market-intel`. Backend code is in `backend/app/`, migrations in `backend/alembic/versions/`, tests in `backend/tests/`, frontend in `frontend/app/`. Do NOT touch `mx-agent/`.
+> - **Compliance:** Informational only (no buy/sell calls). Never spoof User-Agents or scrape 403-blocked sites. Never invent live market data.
+> - **Python 3.14:** Type-hint every function (`mypy app` enforces `disallow_untyped_defs = true`, `no_implicit_optional = true`). Line length `<= 100` (Ruff `E,F,I,UP,B`). Use SQLAlchemy 2.0 (`select()`, `Mapped`, `mapped_column`). Store datetimes as naive UTC. Put env settings in `app/config.py` (`MI_` prefix). Every schema change ships an Alembic migration.
+> - **Tests:** Offline only (`in-memory SQLite + StaticPool` + `Fake*` providers, zero live network).
+> - **TypeScript / Next.js:** No `any`. Client components start with `"use client"`. Wrap `fetch`/`localStorage`/`EventSource` in `try/catch` so UI renders if backend is down. Reuse `API_BASE` from `frontend/app/lib.ts`. Support light + dark mode (`dark:`) and mobile width (`375px`). Do not add dependencies unless explicitly requested.
+> - **Verification (mandatory before reporting done):**
+>   - `backend/`: `.venv\Scripts\python -m ruff check .`, `.venv\Scripts\python -m ruff format --check .`, `.venv\Scripts\python -m mypy app`, `.venv\Scripts\python -m alembic upgrade head`, `.venv\Scripts\python -m pytest -q`
+>   - `frontend/`: `npm run lint`, `npx next typegen`, `npx tsc --noEmit`
+> - **Git:** Commit focused changes cleanly on `main` (or PR to `main`). Never commit `.env`, `*.db`, `.venv/`, `node_modules/`, or `.next/`.
 
 ---
 
-## 3. System preamble (paste this into the model FIRST, every session)
+## 4. Master Vertical & Task Tracker
 
-> You are working on "Market Intel", a FastAPI + Next.js app that aggregates
-> Indian market/economy/policy news and will add AI impact-analysis. Follow these
-> rules exactly:
->
-> **Conventions**
-> - The project is the **repo root** (`arnavxchaurasia/Insights`). Backend code
->   lives in `backend/app/`, tests in `backend/tests/`. Frontend in `frontend/app/`.
->   There is no `market-intel/` wrapper folder.
-> - Python: type-hint everything. Keep functions small and pure where possible.
->   Datetimes are stored naive-UTC. Settings go in `app/config.py` (env prefix
->   `MI_`), never hard-coded. Use SQLAlchemy 2.0 style (`select()`, `Mapped`).
-> - Every backend behaviour change gets a pytest in `tests/`. Tests must pass with
->   `.venv\Scripts\python -m pytest` and must not hit the network (use a SQLite
->   in-memory DB and fake data).
-> - TypeScript: no `any`. Client components start with `"use client"`. Wrap all
->   `localStorage`/`EventSource`/`fetch` in try/catch; the page must render if the
->   backend is down. Reuse the API base from `app/lib.ts`.
-> - Accessibility & theming: every view must work in light and dark mode (use the
->   existing Tailwind `dark:` classes) and at phone width.
-> - Do not add a dependency without saying why. Do not spoof browser User-Agents.
-> - After changes, run the SAME checks CI runs (`.github/workflows/ci.yml`):
->   from `backend/` → `python -m pytest`; from `frontend/` → `npm run lint`,
->   then `npx next typegen`, then `npx tsc --noEmit`. **`next typegen` is required
->   before `tsc`** — Next emits its `LayoutProps`/`PageProps` ambient types into
->   `.next/types`, so a standalone `tsc` fails without it. Report what you ran.
-> - Git & CI: **a task is NOT done until its code is committed AND on `main` with CI
->   green.** We build directly into `main` ("everything in main; we're only building
->   it"), so finish every task by committing and merging/pushing it to `main` — do
->   NOT leave work uncommitted or stranded on an unmerged branch (this happened with
->   7.2 and made it look done when it wasn't). A PR that merges to `main` is fine; a
->   dangling branch is not. Run the full CI-equivalent locally first (ruff check +
->   `ruff format --check`, mypy, `alembic upgrade head`, pytest; frontend lint +
->   `next typegen` + tsc). Any schema change ships an Alembic migration. NEVER commit
->   secrets, `.env`, `*.db`, `.venv/`, `node_modules/`, or `.next/` (all git-ignored).
->   One focused change per commit.
->
-> **Hard limits** — if a task needs a data source that blocks bots, or a secret/API
-> key, or a product decision, STOP and ask instead of guessing or scraping.
->
-> Acknowledge these rules, then wait for the task.
+### Completed Foundation (`[x]`)
+| Legacy ID | Task | Status | Commit / Notes |
+|---|---|---|---|
+| P1 | RSS ingestion + Next.js feed UI + SSE Notification Bell | `[x]` | Done |
+| 6.1–6.4 | Move out of OneDrive, Postgres support, story clustering, GitHub CI | `[x]` | Done |
+| H1–H4 | Ruff, mypy, Alembic (`65b6f5261d25`), pinned `requirements.txt` | `[x]` | PRs #1–#4 |
+| 7.1 | Swappable `LLMProvider` (`FakeProvider`, `OpenAICompatibleProvider`) | `[x]` | Done |
+| 7.2 | Article tagging (`article_tags`, `57012fa04baa`, filters) | `[x]` | `17b4bd7` |
+| 7.3 | First/second-order impact records (`impacts`, `276a9725bc9b`, `/api/impacts`) | `[x]` | `7bf1d00` |
 
----
-
-## 4. Progress tracker
-
-| Phase | Task | Status |
-|---|---|---|
-| 1 | RSS ingestion + feed UI | [x] |
-| 1 | Real-time notification bell (SSE) | [x] |
-| 1.5 | Move repo out of OneDrive | [x] |
-| 1.5 | Switch to Postgres | [x] |
-| 1.5 | Story de-duplication (clustering) | [x] |
-| 1.5 | CI (tests + lint on push) | [x] |
-| 1.5 | Containerise (Dockerfiles + compose) | [ ] DEFERRED — after Phase 4 |
-| 1.5 | Provision & go live (needs host decision) | [ ] DEFERRED — after Phase 4 |
-| 2 | Model-provider interface (swappable) | [x] |
-| 2 | Article tagging (sector / event type) | [x] |
-| 2 | Impact records (first/second-order) | [x] |
-| 2 | Impact UI on each article | [ ] |
-| 3 | Economic calendar | [ ] |
-| 3 | FII/DII flows panel | [ ] |
-| 3 | Commodity prices panel | [ ] |
-| 3 | Seasonality reference calendar | [ ] |
-| 4 | User accounts | [ ] |
-| 4 | Watchlists | [ ] |
-| 4 | Alerts (push to the bell) | [ ] |
-| Eng | Engineering hardening — P1/P2/P3 tasks (see §12) | [~] interleave with features |
-| 5 | Cross-impact: taxonomy, aggregation, graph, explorer, digest (§14) | [ ] |
-| 6 | Public readiness: methodology, SEO, a11y, analytics, UI states (§15) | [ ] |
-| Ops | Data ops: backfill, seed curation, govt source, cluster quality (§16) | [ ] |
-| Fix | Review-fix backlog (§17) | [ ] |
-
----
-
-## 5. Phase 1 — Feed & notifications ✅ DONE
-
-- [x] **RSS ingestion + feed UI.** 12 feeds, 15-min scheduler, dedup by URL,
-  `/api/articles` + `/api/sources`, Next.js feed with filter/search/paging.
-- [x] **Real-time notification bell (SSE).** Backend `/api/stream` (SSE) and
-  `/api/notifications`; frontend `useNotifications` hook + `NotificationBell`
-  with unread badge and dropdown panel. Verified: a newly ingested article
-  appears in the bell live, no refresh.
+### Active Vertical Roadmap (`V0`–`V12`)
+| Task ID | Vertical / Task | Legacy Map | Status | Depends On |
+|---|---|---|---|---|
+| **V0** | **Baseline Completion & Hygiene** | | | |
+| `V0.1` | Collapsible Impact UI on each feed article | `7.4` | `[x]` | `7.3` |
+| `V0.2` | Canonical sector taxonomy (`taxonomy.json` + `normalize_sector`) | `14.1` | `[x]` | `7.3` |
+| `V0.3` | Hygiene batch: README env var, httpx warning, short-headline cluster guard | `16.4, 17.1–17.3` | `[ ]` | `6.3` |
+| **V1** | **Dynamic Subscriptions & Admin Control Plane (`/admin` v1)** | | | |
+| `V1.1` | `subscriptions` DB model + Alembic migration + `feeds.json` seed sync | — | `[ ]` | `7.3` |
+| `V1.2` | Subscription health telemetry + dry-run feed/source validator | — | `[ ]` | `V1.1` |
+| `V1.3` | Admin auth guard (`MI_ADMIN_TOKEN`) + `/api/admin/subscriptions` CRUD | — | `[ ]` | `V1.2` |
+| `V1.4` | `/admin` UI: active subscriptions list, `+ Subscribe` form, 403/health matrix | — | `[ ]` | `V1.3` |
+| **V2** | **Security Master & Primary Exchange Filings** | | | |
+| `V2.1` | Security Master (`instruments` table: ISIN/NSE/BSE/mcap tier) + `resolve_company()` | — | `[ ]` | `V0.2` |
+| `V2.2` | `FilingsProvider` (`FakeFilingsProvider`, BSE/NSE permitted feed parser) + `exchange_filings` | — | `[ ]` | `V2.1` |
+| `V2.3` | Wire filings into `subscriptions` + ingestion scheduler + Admin view | — | `[ ]` | `V1.1, V2.2` |
+| **V3** | **X (Twitter) Stream & Global/Macro RSS Pack** | | | |
+| `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[!]` key | `V1.1` |
+| `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[ ]` | `V3.1, V1.4` |
+| `V3.3` | Global central-bank, market & commodity RSS seed pack (region/asset tagged) | — | `[ ]` | `V1.1` |
+| **V4** | **FII / DII Institutional Flows Vertical** *(Spec: `docs/workorders/WO-FII-DII-FLOWS.md`)* | `8.2` | | |
+| `V4.1` | `InstitutionalFlow` model + migration + `FlowsProvider` (`fake/seed/http_json/csv`) | `8.2` | `[ ]` | `7.3` |
+| `V4.2` | Idempotent `upsert_flows` + CLI `python -m app.flows.sync` | `8.2` | `[ ]` | `V4.1` |
+| `V4.3` | Flow analytics (`5d/20d` rolling, buy/sell streaks, regime labels) + `GET /api/flows` | `8.2` | `[ ]` | `V4.2` |
+| `V4.4` | Frontend `/flows` page (cards, bars, table, badges) + feed header link | `8.2` | `[ ]` | `V4.3` |
+| **V5** | **Macro, Global Indices, India VIX, Rates & Commodities** | `8.1, 8.3, 8.4` | | |
+| `V5.1` | `MarketTick` model + `MarketDataProvider` (India VIX, global indices, yields, FX) | — | `[!]` src | `7.3` |
+| `V5.2` | Commodities & Input-Cost Spread monitor (Brent, metals, agri → sector margin map) | `8.3` | `[!]` src | `V5.1, V0.2` |
+| `V5.3` | Deterministic Macro Regime Engine (`VIX_SPIKE`, `CRUDE_SURGE`, `DXY_BREAKOUT`) + `/macro` | — | `[ ]` | `V5.1, V5.2` |
+| `V5.4` | Economic Calendar (`/calendar`, RBI/CPI/GDP/IIP seed) + Seasonality Month Grid | `8.1, 8.4` | `[ ]` | `V0.2` |
+| **V6** | **Corporate Actions, Dividends & Insider Footprint** | | | |
+| `V6.1` | `CorporateAction` model + dividend/buyback/bonus/split/demerger extractor | `Dec A` | `[ ]` | `V2.2` |
+| `V6.2` | Order-book & Capex Commissioning tracker (`order_value / market_cap` materiality) | — | `[ ]` | `V2.1, V2.2` |
+| `V6.3` | Promoter buying, pledge changes, SAST & Bulk/Block deal tracker + `/actions` UI | — | `[ ]` | `V2.2, V6.1` |
+| **V7** | **Layer 1 Specialized News & Social Agents** | | | |
+| `V7.1` | Demand & Order-Book Radar (`demand_signals`: govt orders, PLI, capex, export shifts) | — | `[ ]` | `V0.2` |
+| `V7.2` | Policy & Regulatory Circular Agent (`policy_signals`: RBI repo/CRR/LTV, SEBI, Fed) | — | `[ ]` | `V0.2` |
+| `V7.3` | Credit, Liquidity & Trade-Tariff Agent (rating downgrades, LAF, DGTR duties) | — | `[ ]` | `V0.2` |
+| `V7.4` | Agent Run Telemetry & LLM Dead-Letter Queue + `/admin` Dead-Letter Inspector | — | `[ ]` | `V1.4, V7.1` |
+| **V8** | **Layer 2 Durable Research Engine, Dependency Graph & Memory Retention** | | | |
+| `V8.1` | Supply-Chain Knowledge Graph (`themes`, `value_chain_roles`, `dependency_edges` + seeds) | — | `[ ]` | `V2.1` |
+| `V8.2` | Durable `ResearchJob` & `ResearchTask` DAG runner (checkpointed, crash-resumable) | — | `[ ]` | `V8.1` |
+| `V8.3` | Grounded Dependency Discovery workflow (filings + Security Master → `pending_review`) | — | `[ ]` | `V8.2, V2.2, V7.1` |
+| `V8.4` | Corporate Fact Store (segment revenue/capacity) + Admin Graph Curation Queue | — | `[ ]` | `V8.3, V1.4` |
+| `V8.5` | Stateful Memory Retention & TTL Compaction worker + Admin DB footprint view | — | `[ ]` | `V8.2, V1.4` |
+| **V9** | **Layer 3 Main Synthesis Engine, Cross-Impact & Smart Bell** | `14.2–14.5` | | |
+| `V9.1` | Cross-Impact Aggregation API (`/api/impact-summary`) & Graph API (`/api/impact-graph`) | `14.2, 14.3` | `[ ]` | `V0.2, 7.3` |
+| `V9.2` | Contradiction ("Devil's Advocate") Checker (opposing macro/commodity/credit signals) | — | `[ ]` | `V5.3, V7.1–V7.3` |
+| `V9.3` | Main Synthesis Engine & Significance Gate (`findings` table: L1 + L2 + Graph) | — | `[ ]` | `V4.3, V8.1, V9.2` |
+| `V9.4` | Smart SSE Bell upgrade (Findings-first bell + cooldown/threshold tuner in `/admin`) | — | `[ ]` | `V9.3, V1.4` |
+| `V9.5` | `/impact` Explorer UI + `/digest` Weekly Cross-Impact Digest | `14.4, 14.5` | `[ ]` | `V9.1` |
+| **V10** | **Layer 4 FDE Calibration & Narrative Velocity** | | | |
+| `V10.1` | Narrative Velocity & "Priced-In" Detector (7d/30d velocity + 20d price move) | — | `[ ]` | `V5.1, V9.3` |
+| `V10.2` | Outcome Snapshotter (`finding_outcomes` T+5/20/60 vs benchmark) + `/admin/calibration` | — | `[ ]` | `V5.1, V9.3` |
+| **V11** | **Personalization (Phase 4)** | `9.1–9.3` | | |
+| `V11.1` | User accounts via managed auth provider | `9.1` | `[!]` auth | `V0.1` |
+| `V11.2` | Per-user Watchlists (sectors, companies, themes) | `9.2` | `[ ]` | `V11.1, V2.1` |
+| `V11.3` | Watchlist-filtered SSE Bell Alerts | `9.3` | `[ ]` | `V11.2, V9.4` |
+| **V12** | **Engineering Hardening, Public Readiness & Deploy** | `H5–H16, 15, 16, 6.5` | | |
+| `V12.1` | P1 Hardening (`H10` `app.worker`, `H6` rate limit, `H7` security headers, `H12` branch rules) | `H6,H7,H10,H12` | `[ ]` | `7.3` |
+| `V12.2` | P2/P3 Hardening (`H5` cov gate, `H8` JSON logs, `H9` health/ready, `H11, H13–H16`) | `H5,H8,H9,H11,H13–H16` | `[ ]` | `V12.1` |
+| `V12.3` | Data ops (`16.1` backfill clusters, `16.2` seed validation CI, `16.3` PIB replacement) | `16.1–16.3` | `[ ]` | `V0.2` |
+| `V12.4` | Public readiness (`15.1` `/about` + SEBI disclaimer, `15.2` SEO, `15.3` a11y, `15.4–15.5`) | `15.1–15.5` | `[ ]` | `V9.5` |
+| `V12.5` | Containerise (`6.5a` Dockerfiles + compose) & Provision (`6.5b` Hosting — DEFERRED LAST) | `6.5a, 6.5b` | `[!]` host | `V12.1–V12.4` |
 
 ---
 
-## 6. Phase 1.5 — Harden for production
+## 5. Vertical V0 — Baseline Completion & Hygiene (Do First)
 
-### [x] 6.1 Move the repo out of OneDrive  — done 2026-11-14
-**Why:** OneDrive syncs `node_modules`, slowing the dev server and risking
-corruption. **Done:** repo moved to `C:\Users\arnav\dev\market-intel`. The venv
-was deleted and rebuilt at the new path (Python hard-codes absolute paths in
-`.venv`), and `frontend/.next` was deleted and regenerated. `.claude/launch.json`
-lives inside the repo and already points at the new path. **Verified at new path:**
-backend `pytest` 4 passed; imports OK; SQLite DB travelled intact (753 articles,
-18 sources); frontend `npm run lint` clean; `next build` + TypeScript pass.
-The stale `agent/.claude/launch.json` is left behind, harmless.
+### `[x]` V0.1 — Impact UI on each article (`legacy 7.4`)
+- **Files:** `frontend/app/ImpactCard.tsx` (new client component), `frontend/app/page.tsx`
+- **Prompt:**
+  > On `frontend/app/page.tsx`, extend `Article` type with `event_type?: string | null`, `sectors?: string[]`, `has_impact?: boolean`. Render a compact, collapsible `ImpactCard` (`"use client"`) under articles where `has_impact === true`. On expand, fetch `GET ${API_BASE}/api/impacts?article_id=${id}` (wrapped in `try/catch` with loading/error fallback; render nothing if unavailable). Display first-order sectors (up/down/mixed arrows + `why`), second-order sectors, `horizon`, confidence bar, `"As of"` date (`created_at`), `evidence`, and a clear `"Model-generated · Informational only"` note with link to source. Must work in light/dark mode and at `375px` phone width. Run frontend lint, `next typegen`, `tsc --noEmit`.
+- **Acceptance:** Articles with `has_impact=true` expand to show full impact + attribution; articles without show plain rows; no errors if backend is down.
 
-### [x] 6.2 Switch to Postgres  — done 2026-11-14
-**Done:** `psycopg[binary]>=3.2` added to `requirements.txt`. The SQLite
-directory-creation guard in `app/db.py` was pulled into a testable
-`prepare_sqlite_dir()` (no-op for Postgres), and engine creation moved into
-`make_engine()`, which enables `pool_pre_ping` for non-SQLite backends. README
-documents `MI_DATABASE_URL=postgresql+psycopg://...` and warns never to commit a
-real connection string (`.env` is git-ignored; none present). **Verified:** 9
-pytest pass, including a new `tests/test_db.py` that exercises the Postgres branch
-**offline** (engine + dialect load, no connection). **Not yet verified:** a live
-connection to a real Postgres server — do this once a DB is provisioned (decision
-D / 6.5 hosting).
-**Original prompt:**
-> Add Postgres support. (1) Add `psycopg[binary]` to `backend/requirements.txt`.
-> (2) Document setting `MI_DATABASE_URL=postgresql+psycopg://user:pass@host/db` in
-> the README. (3) Confirm `app/db.py` already reads that env var and that the
-> SQLite-only directory-creation code is skipped for Postgres (it is guarded on
-> the sqlite backend — verify and add a test). (4) Do NOT commit any real
-> connection string. Run the test suite.
-**Acceptance:** app starts against both SQLite (default) and a Postgres URL; no
-secret committed; tests pass.
+### `[x]` V0.2 — Canonical Sector Taxonomy (`legacy 14.1`)
+- **Files:** `backend/taxonomy.json` (new), `backend/app/taxonomy.py` (new), `backend/app/ai/tagger.py`, `backend/app/ai/impact.py`, `backend/tests/test_taxonomy.py` (new)
+- **Prompt:**
+  > Create `backend/taxonomy.json` defining canonical Indian market sectors (e.g., `Banking`, `Financial Services`, `IT`, `Auto`, `Energy`, `Oil & Gas`, `Power & Renewables`, `Metals`, `Infrastructure`, `Cement`, `Capital Goods`, `Defence`, `Pharma & Healthcare`, `FMCG`, `Chemicals`, `Sugar & Ethanol`, `Telecom`, `Real Estate`, `Logistics`, `Textiles`, `Electronics & EMS`) and an `aliases` map (e.g., `"information technology" -> "IT"`, `"autos" -> "Auto"`). Add pure `normalize_sector(name: str) -> str | None` in `app/taxonomy.py` (cached loader, case/whitespace insensitive). Wire `tagger.py` and `impact.py` to normalize sectors via `normalize_sector` (deduping while preserving order). Unit-test aliases, unknown sectors, and case variants.
+- **Acceptance:** `"IT"`, `"Information Technology"`, and `"tech"` collapse to `"IT"`; `tagger`/`impact` store normalized sectors; all tests pass.
 
-### [x] 6.3 Story de-duplication (clustering)  — done 2026-11-15
-**Why:** the same story runs across ET/Mint/BusinessLine.
-**Done:**
-1. Added nullable `cluster_id` (indexed `VARCHAR(64)`) to `Article` in `backend/app/models.py`. Added migration guard in `backend/app/db.py:init_db` so existing databases safely gain the column.
-2. Created pure function module `backend/app/cluster.py`:
-   - `normalize_title_tokens(title)`: strips punctuation, preserves numeric values and percentages (e.g. `6.5%`, `24000`), normalizes units (e.g. `800 pts` → `800pts`), removes financial/headline stop words.
-   - `token_set_similarity(tokens_a, tokens_b)`: combines Sørensen-Dice coefficient with subset containment. Threshold justified at 0.50 (cross-publisher rewrites score >= 0.50 while unrelated market stories score < 0.25).
-   - `assign_cluster_id(title, recent_articles, threshold)`: matches against recent articles within 3 days or generates a new cluster ID.
-3. Ingestion integration in `backend/app/ingest.py:store_entries`: incoming articles are clustered against existing articles from the past 3 days and within the current ingestion batch.
-4. API in `backend/app/main.py`: `/api/articles` supports `?group=true`. When `group=true`, computes representative row per cluster with `also_covered_by = N - 1`. Default `group=false` behavior is completely unchanged (`also_covered_by = 0`).
-5. Frontend in `frontend/app/page.tsx`: added "Group" filter toggle, pagination preserved, and renders `+N more source(s)` badge when `also_covered_by > 0`.
-**Verified:**
-- `backend`: 16 pytest passed (`pytest tests/test_cluster.py tests/test_db.py tests/test_ingest.py`). Unit tests verify cross-publisher headlines cluster together, distinct stories separate, and API grouped vs ungrouped behaviors.
-- `frontend`: `npm run lint` clean (0 warnings, 0 errors) and `npx tsc --noEmit` clean (0 errors).
-**Original prompt:**
-> Add near-duplicate clustering so the feed shows one item per story. (1) Add a
-> `cluster_id` column to `articles` (nullable). (2) In `app/` add a module that,
-> for each new article, assigns it to an existing cluster if its normalised title
-> is highly similar (use token-set similarity; threshold you justify) to a recent
-> article (last 3 days), else starts a new cluster. Pure function, unit-tested with
-> fixtures. (3) `/api/articles` gains `?group=true` returning one row per cluster
-> with an `also_covered_by` count. (4) Frontend: when grouped, show "+N more
-> sources". Keep it simple; no ML model, no new heavy dependency. Run tests + lint.
-**Acceptance:** two headlines of the same story land in one cluster in a unit test;
-grouped feed shows the "+N more" badge; ungrouped behaviour unchanged.
-
-### [x] 6.4 CI (tests + lint on push)  — done 2026-11-15
-**Done:** repo initialised with git and pushed to GitHub
-`arnavxchaurasia/Insights` (public). Added `.github/workflows/ci.yml` with two
-jobs on push-to-main / any PR: **backend** (Python 3.14, cached pip, `pytest`
-with `MI_RUN_SCHEDULER=false`) and **frontend** (Node 24, cached npm, `npm ci`
-→ `npm run lint` → `npx next typegen` → `npx tsc --noEmit`). The `next typegen`
-step is required: Next emits its ambient `LayoutProps`/`PageProps` types into
-`.next/types` at build time, so a standalone `tsc` fails without it (the first CI
-run caught exactly this). Paths were adapted to the repo-root
-layout (`backend/`, `frontend/`) since the project is now the repo root, not
-`market-intel/`. `.gitignore` extended to exclude `*.db` and `.claude/`; no DB,
-venv, node_modules, or secrets are tracked.
-**Original prompt:**
-> Add a GitHub Actions workflow `.github/workflows/market-intel-ci.yml` that, on
-> push/PR touching `market-intel/**`, sets up Python 3.14 + Node 24, installs
-> backend deps and runs `pytest`, installs frontend deps and runs `npm run lint`
-> and `npx tsc --noEmit`. Cache pip and npm. No deploy step. Keep it under ~50 lines.
-**Acceptance:** workflow is valid YAML; jobs run the three checks; fails if any fails.
-
-> **⏸ DEFERRED (2026-11-15): do Section 6.5 LAST, after Phases 2–4.** The user
-> chose to build the product fully before hosting. Skip 6.5 for now; the next task
-> is **7.1**. Come back here only once Phase 4 is done.
-
-### [ ] 6.5a Containerise (host-agnostic — build when you reach deploy)
-**Why:** containers make the app runnable anywhere and are the unit every host
-below consumes. Needs no hosting decision, so it is the first deploy step.
-**Prompt:**
-> Containerise the app for production. Create:
-> - `backend/Dockerfile` — install `backend/requirements.txt`, run
->   `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2`. Use a slim
->   Python 3.14 base. Add a `backend/.dockerignore` (exclude `.venv`, `data`,
->   `__pycache__`, `*.db`).
-> - `frontend/Dockerfile` — multi-stage: `npm ci` + `npm run build`, then a slim
->   runtime running `npm run start` on port 3000. Pass `NEXT_PUBLIC_API_URL` as a
->   build arg (Next inlines `NEXT_PUBLIC_*` at build time). Add `frontend/.dockerignore`
->   (exclude `node_modules`, `.next`).
-> - `docker-compose.yml` at the repo root wiring three services: `db` (postgres:17,
->   named volume for data, healthcheck), `backend` (depends_on db healthy; env
->   `MI_DATABASE_URL=postgresql+psycopg://...`, `MI_CORS_ORIGINS` = the frontend
->   origin), `frontend` (build arg `NEXT_PUBLIC_API_URL` = the backend's public URL).
->   All real values come from an `.env` file that compose reads — commit a
->   `.env.example` with placeholder keys ONLY, never real secrets.
-> - A "Deploy" section in the README documenting `docker compose up --build` and the
->   env vars.
-> Run `npx next typegen && npx tsc --noEmit` and `python -m pytest` still pass. Open a PR.
-**Acceptance:** `docker compose up --build` brings up all three locally; the feed
-loads and the notification bell shows "Live"; `.env.example` has placeholders only,
-no real secret is committed; CI green.
-
-### [!] 6.5b Provision & go live (STOP and ask — human decision + credentials)
-**Blocked on a human.** Pick ONE host and provide its credentials; Antigravity must
-not guess or create paid accounts. Options, simplest first:
-- **Single VPS + Docker Compose** (cheapest, most control) — a small cloud VM; point
-  a domain at it, run the compose file, put Caddy/Traefik in front for HTTPS.
-- **Managed PaaS** (e.g. Render / Railway / Fly.io) — managed Postgres + two services
-  from the Dockerfiles; least ops.
-- **Split**: frontend on Vercel, backend + Postgres on a PaaS.
-**When the human has chosen and supplied access**, the prompt is:
-> For the chosen host, add the deploy config (e.g. a `render.yaml` / `fly.toml`, or
-> the VPS reverse-proxy + systemd/compose setup), wire the production env vars
-> (`MI_DATABASE_URL`, `MI_CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`) as host secrets —
-> never in git — run the DB once so tables are created, and document the exact deploy
-> steps in the README. Confirm the public URL serves the feed and a live bell.
-**Acceptance:** a public URL serves the feed and the live SSE bell; all secrets live
-in the host, not the repo. **Decision D (hosting) must be recorded in section 10.**
+### `[ ]` V0.3 — Review-Fix & Clustering Hygiene (`legacy 16.4, 17.1–17.3`)
+- **Files:** `README.md`, `backend/app/cluster.py`, `backend/tests/test_cluster.py`, `backend/pyproject.toml` or test client usage
+- **Prompt:**
+  > (1) Fix `README.md` Configuration section to say `NEXT_PUBLIC_API_URL` instead of `API_URL`. (2) In `backend/app/cluster.py`, fix the docstring calling the metric "Jaccard" (it uses Sørensen-Dice + containment), and guard against very short headlines over-clustering by requiring a minimum informative-token overlap (`>= 2` shared tokens or `dice >= threshold` when a headline has `< 4` tokens). Add regression tests in `test_cluster.py`. (3) Resolve the Starlette/httpx `TestClient` deprecation warning in tests so `pytest -q` runs cleanly.
+- **Acceptance:** Zero deprecation warnings in `pytest -q`; short generic headlines do not falsely merge; README matches `frontend/app/lib.ts`.
 
 ---
 
-## 7. Phase 2 — Structure & AI inference (the differentiator)
+## 6. Vertical V1 — Dynamic Subscriptions & Admin Control Plane (`/admin` v1)
 
-### [x] 7.1 Model-provider interface (swappable)  — done 2026-11-15
-**Done:**
-- Created `app/ai/provider.py` defining abstract `LLMProvider` interface with `complete(system: str, user: str) -> str`.
-- Implemented `OpenAICompatibleProvider(LLMProvider)`: calls `{base_url}/chat/completions` using `httpx`, strictly checks for `api_key` (raises clear `ValueError` if missing or whitespace), passes `model` and `temperature=0.0`, handles HTTP errors and response payload extraction.
-- Implemented `FakeProvider(LLMProvider)`: returns canned JSON and tracks calls `(system, user)` for offline deterministic testing without hitting real models or incurring cost.
-- Implemented `get_llm_provider(settings_obj)` factory: picks `FakeProvider` when configured with `"fake"` (the default in `Settings`), or `OpenAICompatibleProvider` when `"real"` / `"openai"` is configured.
-- Added settings `llm_provider`, `llm_base_url`, `llm_model`, `llm_api_key`, and `llm_timeout_seconds` with `MI_LLM_*` env prefix in `app/config.py`.
-- **Verified:** 9 unit tests in `tests/test_ai_provider.py` covering factory, FakeProvider, OpenAICompatibleProvider completion, missing key validation, error handling, and malformed responses. All 25 backend pytest tests pass offline; frontend lint and typegen/tsc pass clean.
-**Original prompt:**
-> Create `app/ai/provider.py` defining a small interface `LLMProvider` with one
-> method `complete(system: str, user: str) -> str`. Implement two classes: a real
-> one calling a hosted OpenAI-compatible endpoint (base URL, model name, and API
-> key all from `app/config.py` env vars `MI_LLM_*`), and a `FakeProvider` returning
-> canned JSON for tests. A factory picks the provider from settings. No API key in
-> code; if the key is missing, the real provider raises a clear error. Unit-test the
-> factory and the fake. Use `httpx`. Run tests.
-**Acceptance:** factory returns the fake when configured; real provider reads config;
-no secret committed; tests pass.
+### `[ ]` V1.1 — DB-Backed `subscriptions` Registry & Migration
+- **Files:** `backend/app/models.py`, new Alembic migration, `backend/app/ingest.py`, `backend/tests/test_subscriptions.py`
+- **Prompt:**
+  > Add `Subscription` model (`subscriptions` table) in `app/models.py`: `id`, `kind` (`rss | bse_filings | nse_filings | x_account | market_tick`), `name`, `identifier` (unique with `kind`), `category`, `role_tag` (`news | regulator | exchange | company_ir | analyst | macro`), `poll_interval_sec` (default `900`), `enabled` (`bool`), `added_by` (`seed | admin`), `etag`, `last_modified`, `last_fetched_at`, `last_status`, `last_latency_ms`, `consecutive_failures` (`int = 0`), `items_24h` (`int = 0`), `created_at`. Create Alembic migration chained from head. Update `sync_sources` (or add `sync_subscriptions`) to seed `feeds.json` entries as `kind="rss", added_by="seed"` without overwriting `added_by="admin"` rows. Keep existing `/api/sources` backwards-compatible.
+- **Acceptance:** Migration upgrades cleanly; `feeds.json` seeds into `subscriptions`; admin-added rows survive restarts; existing tests pass.
 
-### [x] 7.2 Article tagging (sector / event type / entities)  — done 2026-11-16
-**Done:** `ArticleTag` model (one row per article, unique FK + CASCADE) +
-Alembic migration `57012fa04baa`. `app/ai/tagger.py` builds a strict JSON prompt,
-validates with a Pydantic `TagResult` (unknown `event_type` → `other`, lists
-sanitized), strips markdown fences, and `tag_article()` never crashes ingestion
-(degrades to `other` on any error). `store_entries` tags each new article via the
-configured `LLMProvider` (defaults to offline `FakeProvider`). `/api/articles`
-gained `?event_type=` and `?sector=` filters; `ArticleOut` exposes `event_type` +
-`sectors` (joinedload, no N+1). **Verified:** ruff + mypy clean; 37 pytest pass
-(11 new); real 753-row `app.db` migrated to head with no data loss. Committed to
-`main` (build-direct per user; no PR this time).
-**Original prompt:**
-> Add a tagging step that, for a new article, calls the `LLMProvider` with a strict
-> prompt asking ONLY for JSON: `{sector: string[], event_type: one of
-> [policy, govt_capex, commodity, flows, earnings, corporate_action, macro, other],
-> companies: string[]}`. Store it in a new `article_tags` table (one row per
-> article). Validate the JSON against a Pydantic model; on invalid output, store
-> `event_type=other` and log it — never crash ingestion. Add a `?event_type=` and
-> `?sector=` filter to `/api/articles`. Unit-test parsing with the `FakeProvider`.
-> Do NOT call a real model in tests. Run tests + lint.
-**Acceptance:** a fake-tagged article is filterable by sector and event type;
-malformed model output degrades gracefully; tests pass.
+### `[ ]` V1.2 — Subscription Health Telemetry & Dry-Run Validator
+- **Files:** `backend/app/subscriptions.py` (new), `backend/app/ingest.py`, `backend/tests/test_subscriptions.py`
+- **Prompt:**
+  > Track `last_latency_ms`, `consecutive_failures` (reset to `0` on `200`/`304`, increment on error), and `items_24h` on each fetch. Add `validate_subscription_candidate(kind, identifier, client=None)` supporting dry-run validation for `rss` (fetch with `httpx`, parse with `feedparser`, return `{ok, status_code, sample_titles[:3], error}` — never spoof browser User-Agent; report `403` clearly as bot-blocked). Test with `httpx.MockTransport` for `200`, `304`, `403`, and invalid XML.
+- **Acceptance:** Dry-run validator catches 403s and broken feeds cleanly offline; failure counters update accurately.
 
-### [x] 7.3 Impact records (first / second-order) — done 2026-11-16
-**Prompt:**
-> Add an impact-inference step: for an article tagged as policy/govt_capex/
-> commodity/flows, call the model for JSON only:
-> `{first_order: [{sector, direction: up|down|mixed, why}], second_order:
-> [{sector, direction, why}], horizon: immediate|1-4q|multi-year, confidence:
-> 0..1, evidence: string}`. Store in an `impacts` table linked to the article.
-> Validate strictly; drop and log invalid output. Expose `GET /api/impacts?
-> article_id=`. The `why`/`evidence` must reference the article; confidence is
-> required. Unit-test with `FakeProvider`. Run tests + lint.
-**Acceptance:** an impact record is produced and retrievable for a fixture article;
-records without confidence or sources are rejected; tests pass.
+### `[ ]` V1.3 — Admin Auth Guard & `/api/admin/subscriptions` Endpoints
+- **Files:** `backend/app/config.py`, `backend/app/admin.py` (new router), `backend/app/main.py`, `backend/tests/test_admin.py`
+- **Prompt:**
+  > Add `admin_token: str | None = None` (`MI_ADMIN_TOKEN`) to `Settings`. Create FastAPI router `/api/admin` protected by dependency `require_admin`: if `MI_ADMIN_TOKEN` is set, require `X-Admin-Token` header match (`401`/`403` otherwise); if unset in local dev, allow only when `MI_ALLOW_INSECURE_ADMIN=true` (default `false` → `503 Admin disabled until MI_ADMIN_TOKEN set`). Add endpoints: `GET /api/admin/subscriptions`, `POST /api/admin/subscriptions/validate`, `POST /api/admin/subscriptions`, `PATCH /api/admin/subscriptions/{id}` (toggle `enabled`, update `poll_interval_sec`), `DELETE /api/admin/subscriptions/{id}` (admin-added only). Allow `POST`/`PATCH`/`DELETE` in CORS only for configured `cors_origins`. Test auth & CRUD thoroughly.
+- **Acceptance:** Unauthenticated calls fail closed; `+ Subscribe` validates & persists new sources; toggling works without server restart.
 
-### [ ] 7.4 Impact UI on each article
-**Prompt:**
-> On the feed, under an article that has an impact record, show a compact,
-> collapsible "Impact" block: first-order sectors (with up/down arrows),
-> second-order sectors, horizon, and a confidence bar. Always show the "as of"
-> date and a note that this is model-generated, with the source link. Client
-> component; must render nothing (not error) when there is no impact. Light/dark,
-> phone width. Run lint + tsc.
-**Acceptance:** an article with an impact shows the block; one without shows the
-plain article; the block is clearly labelled model-generated with a source.
+### `[ ]` V1.4 — `/admin` Control Plane UI (v1: Subscriptions & Health)
+- **Files:** `frontend/app/admin/page.tsx` (new), `frontend/app/page.tsx` (subtle header link)
+- **Prompt:**
+  > Build `/admin` (`"use client"`) with token unlock box (stored in `sessionStorage`, never `localStorage`/git). Sections: (1) **Health Summary Bar** (Healthy / Degraded / 403-Blocked / Disabled counts), (2) **Subscribed Sources Table** filterable by `kind` & `status`, showing `last_fetched_at`, `last_status`, `last_latency_ms`, `consecutive_failures`, `items_24h`, and Enable/Pause toggle, (3) **"+ Subscribe" Form** (`kind`, `name`, `identifier`, `category`, `role_tag`) with a `"Test Fetch"` dry-run button before saving. Light/dark mode, mobile-safe table (`overflow-x-auto`).
+- **Acceptance:** Operator can view all subscriptions, spot 403/failing feeds immediately, test-fetch a new RSS URL, and subscribe live.
 
 ---
 
-## 8. Phase 3 — Calendars & panels
+## 7. Vertical V2 — Security Master & Primary Exchange Filings
 
-### [ ] 8.1 Economic calendar
-**Prompt:**
-> Add an economic calendar of fixed-date official events (RBI policy, CPI/WPI,
-> GDP, IIP). Create a seed JSON `backend/economic_calendar.json` (a human curates
-> dates; do not scrape). Model + table `economic_events` (title, category, date,
-> source_url). `GET /api/economic-events?from=&to=`. A `/calendar` page lists
-> upcoming events grouped by date. Mark clearly that dates can change; link the
-> official source. Tests for the API. Run tests + lint.
-**Acceptance:** upcoming events render grouped by date from the seed file; each
-links to an official source.
+### `[ ]` V2.1 — Security Master (`instruments`) & Entity Resolver
+- **Files:** `backend/app/models.py`, Alembic migration, `backend/instruments_seed.json` (new curated NIFTY-500/sample seed), `backend/app/entities.py` (new), `backend/tests/test_entities.py`
+- **Prompt:**
+  > Add `Instrument` model (`instruments` table): `id`, `isin` (unique), `nse_symbol` (nullable unique, indexed), `bse_code` (nullable unique, indexed), `company_name`, `canonical_sector`, `mcap_tier` (`large | mid | small | micro | unknown`), `mcap_cr` (`float | None`), `aliases_json` (`list[str]`). Add pure `resolve_company(text_or_symbol, instruments) -> Instrument | None` matching exact symbol/ISIN/BSE code first, then normalized company name/alias (strip `Ltd`, `Limited`, `India`). Never invent tickers. Unit-test `"Balrampur Chini"`, `"BALRAMCHIN"`, and non-matches returning `None`.
+- **Acceptance:** Multiple spellings resolve to one canonical `Instrument`; unknown names return `None`.
 
-### [ ] 8.2 FII/DII flows panel
-**Decision first (STOP and ask):** source for daily FII/DII figures (NSE publishes
-them but blocks bots). Options: a permitted download, a licensed feed, or manual
-seed. Once decided, build table + `/api/flows` + a small panel. **Acceptance:**
-panel shows recent net FII/DII buy/sell with the source and date; no bot-spoofing.
+### `[ ]` V2.2 — `FilingsProvider` & Exchange Announcements Model
+- **Files:** `backend/app/filings/provider.py` (new), `backend/app/models.py`, Alembic migration, `backend/tests/test_filings.py`
+- **Prompt:**
+  > Create `ExchangeFiling` model (`exchange_filings`: `exchange` `BSE|NSE`, `external_id` unique, `instrument_id` FK nullable, `symbol_raw`, `headline`, `category` e.g. `order_win | capex | dividend | board_meeting | regulatory | other`, `attachment_url`, `filed_at`, `fetched_at`). Implement `FilingsProvider` ABC + `FakeFilingsProvider` + `BseRssFilingsProvider` / `JsonFilingsProvider` (strictly official/permitted endpoints, zero bot-spoofing). Link `instrument_id` via `resolve_company()`.
+- **Acceptance:** Filings deduplicate by `external_id`, resolve to Security Master when listed, and pass offline fixture tests.
 
-### [ ] 8.3 Commodity prices panel
-**Decision first (STOP and ask):** choose a permitted price source/API. Then table
-+ `/api/commodities` + panel (crude, gold, key inputs). **Acceptance:** recent
-prices with source and timestamp.
-
-### [ ] 8.4 Seasonality reference calendar
-**Prompt:**
-> Add a static, curated seasonality reference: which sectors tend to be active in
-> which months (e.g. jewellery around Diwali, ACs in summer), from a seed JSON.
-> Show it as a month grid. Label it clearly as a historical tendency, NOT a
-> forecast or a recommendation. Pure UI + seed; no model call. Run lint + tsc.
-**Acceptance:** month grid renders from seed; disclaimer visible.
+### `[ ]` V2.3 — Wire Filings into Subscriptions & Scheduler
+- **Files:** `backend/app/filings/ingest.py`, `backend/app/ingest.py`, `backend/app/main.py`, `backend/tests/test_filings.py`
+- **Prompt:**
+  > Add `sync_filings()` callable from scheduler/CLI (`python -m app.filings.sync`) and expose `GET /api/filings?category=&symbol=&limit=30`. Seed official exchange filing entries into `subscriptions` (`kind="bse_filings"`). Display filing health in `/admin`.
+- **Acceptance:** Filings appear in `/api/filings` and subscription health shows in `/admin`.
 
 ---
 
-## 9. Phase 4 — Personalisation
+## 8. Vertical V3 — X (Twitter) Stream & Global/Macro RSS Pack
 
-### [ ] 9.1 User accounts
-**Decision first (STOP and ask):** auth approach (a managed auth provider is
-simplest and avoids us handling passwords). **Acceptance:** sign in/out; no
-passwords stored by us.
+### `[!]` V3.1 — `XProvider` & Curated Accounts Seed *(Blocked until `MI_X_BEARER_TOKEN` decision for live mode; offline `FakeXProvider` can be built anytime)*
+- **Files:** `backend/app/config.py`, `backend/app/social/x_provider.py`, `backend/x_accounts.json`, `backend/tests/test_x_provider.py`
+- **Prompt:**
+  > Add `x_provider: str = "fake"` (`MI_X_PROVIDER`), `x_bearer_token: str | None = None` (`MI_X_BEARER_TOKEN`) to `Settings`. Define `XProvider` ABC (`fetch_recent_posts(handles: list[str], since_id: str | None) -> list[XPost]`), `FakeXProvider`, and `XApiV2Provider` using official `api.x.com/2` endpoints via `httpx` (raise clear error if token missing; never scrape HTML/cookies). Create `backend/x_accounts.json` categorizing handles (`regulator`, `exchange`, `company_ir`, `finance_voice`). Unit-test with `httpx.MockTransport`.
+- **Acceptance:** `FakeXProvider` and mocked `XApiV2Provider` parse posts cleanly; missing token fails loudly without crashing app.
 
-### [ ] 9.2 Watchlists
-**Prompt:** (after accounts) per-user saved sectors/companies; table keyed to user;
-CRUD API; a watchlist page. Tests for the API. **Acceptance:** a user's watchlist
-persists and is private to them.
+### `[ ]` V3.2 — `social_posts` Storage, Dedup & Admin `@handle` Subscribe
+- **Files:** `backend/app/models.py`, Alembic migration, `backend/app/social/ingest.py`, `backend/app/admin.py`, `frontend/app/admin/page.tsx`
+- **Prompt:**
+  > Add `SocialPost` model (`social_posts`: `platform` `"x"`, `post_id` unique, `handle`, `role_tag`, `text`, `url`, `posted_at`, `fetched_at`, `cluster_id`). Wire `x_accounts.json` into `subscriptions` (`kind="x_account"`). Update `/admin` `+ Subscribe` to accept `@handle` + `role_tag` and validate format.
+- **Acceptance:** X handles show in `/admin` subscriptions; ingested posts deduplicate by `post_id`.
 
-### [ ] 9.3 Alerts → the bell
-**Prompt:** when a new article/impact matches a user's watchlist, surface it as a
-notification for that user via the existing SSE bell (filter the stream by the
-user's watchlist). **Acceptance:** a watched-sector article pushes a live bell
-notification; unrelated ones do not.
-
----
-
-## 10. Data-source decisions log
-
-| # | Decision | Status |
-|---|---|---|
-| A | Dividend / corporate-actions data | ✅ **Skip for now** (2026-11-14) — no clean source; revisit with a licensed feed. |
-| B | Replacement for blocked govt (PIB) source | [ ] open |
-| C | AI model provider + endpoint | [ ] open (needed for Phase 2) |
-| D | Hosting | [ ] open (needed for 6.5) |
-| E | FII/DII source | [ ] open (needed for 8.2) |
-| F | Commodity price source | [ ] open (needed for 8.3) |
-| G | Auth provider | [ ] open (needed for 9.1) |
-| H | Open-source LICENSE | ✅ **Apache-2.0** (decided 2026-11-15); `LICENSE` file added to repo root. |
-| I | PR-based flow on `main` | ✅ **Decided 2026-11-15** — every task is a PR; `main` gets branch protection (H12). 7.1 slipped in via direct push; don't repeat. |
-| J | Weekly-digest delivery (on-site vs email) | [ ] open (needed for 14.5; default on-site page) |
-| K | Analytics tool (privacy-friendly vs none) | [ ] open (needed for 15.4; default none) |
+### `[ ]` V3.3 — Global Central-Bank, Market & Commodity RSS Pack
+- **Files:** `backend/feeds.json`, `backend/app/models.py` (or `subscriptions.region` / `asset_class`), `backend/tests/test_ingest.py`
+- **Prompt:**
+  > Expand `feeds.json` with permitted global & macro RSS feeds (US Fed press releases, ECB, BoJ, BIS, EIA energy, global financial feeds that return `200`, verified not `403`). Tag category (`global_market`, `central_bank`, `commodity`, `regulator`, `news`). Ensure `frontend/app/page.tsx` category pills include `Global` and `Central Banks` cleanly.
+- **Acceptance:** All added feeds return HTTP `200` on permitted RSS reader User-Agent; category filters work in UI.
 
 ---
 
-## 11. Risks
+## 9. Vertical V4 — FII / DII Institutional Flows (`legacy 8.2`)
 
-- **Data access** — the most useful data (corporate actions, govt, flows) sits
-  behind bot-hostile sites. Budget for a licensed feed or keep those features
-  manual-seed until then.
-- **Hallucinated inferences** — mitigated by always attaching sources + confidence
-  and validating model JSON strictly.
-- **Regulatory** — stay informational; never public buy/sell calls.
-- **Low-tier model quality** — keep every AI prompt strict ("JSON only"), validate
-  output, and degrade gracefully. The provider is swappable, so a better model is
-  a one-line config change.
-- **Multi-worker scheduler** — `APScheduler` runs in-process. Under
-  `uvicorn --workers N` (as the deferred Dockerfile specifies) every worker starts
-  its own scheduler, so ingestion runs N times and races. Must be fixed before
-  deploy — see **H10**.
-- **Schema drift without migrations** — new tables land each feature task; the
-  current hand-written `ALTER TABLE` in `init_db` does not scale and risks dev/prod
-  drift. Adopt Alembic early — see **H3**.
-- **Recommendation creep** — the Phase 5 aggregation, graph and explorer make the
-  product feel predictive; it must stay strictly descriptive ("this news suggests X
-  for sector Y"), always with sources + confidence + disclaimers, and never a
-  buy/sell call (SEBI). Enforce the disclaimer in every Phase 5/6 view.
+> **Full detailed specification:** [docs/workorders/WO-FII-DII-FLOWS.md](file:///C:/Users/arnav/dev/market-intel/docs/workorders/WO-FII-DII-FLOWS.md)
+
+- `[ ]` **V4.1 — Schema, Migration & `FlowsProvider`:** Add `InstitutionalFlow` (`institutional_flows`, unique `(trade_date, investor_type, segment)`), Alembic migration, `FlowsProvider` (`fake`, `seed`, `http_json`, `parse_flows_csv`), and `backend/fii_dii_seed.json` (`is_sample: true`).
+- `[ ]` **V4.2 — Idempotent Upsert & Sync CLI:** Implement `upsert_flows()` (SQLite + Postgres safe) and `python -m app.flows.sync` (`--file` CSV/JSON import + default provider sync).
+- `[ ]` **V4.3 — Flow Analytics & `GET /api/flows`:** Pure `analytics.py` computing `5d`/`20d` rolling totals, signed buy/sell streaks, and descriptive regime labels (`"DII fully absorbing FII outflows"`, etc.), exposed via `GET /api/flows?days=30&segment=cash`.
+- `[ ]` **V4.4 — `/flows` UI & Feed Link:** Build `frontend/app/flows/page.tsx` (4 summary/streak cards, pure-Tailwind diverging bars, responsive INR Cr table, `"As of"` + `"Source"` + `"Sample Data"` + informational disclaimer) and add `/flows` nav pill in `frontend/app/page.tsx`.
 
 ---
 
-## 12. Engineering hardening (cross-cutting, industry practice)
+## 10. Vertical V5 — Macro, Global Markets, India VIX, Rates & Commodities
 
-These make the repo genuinely end-to-end, not just feature-complete. Each is a
-normal task (branch → PR → green CI). **Priority tiers:** do **P1** interleaved
-with features (several are prerequisites — see the banner), then P2, then P3.
-Tick the box here when done.
+### `[!]` V5.1 — `MarketTick` & `MarketDataProvider` *(Needs Decision F: permitted data provider)*
+- **Prompt:** Create `MarketTick` model (`symbol`, `asset_class`: `index | volatility | rate | fx | commodity`, `region`, `trade_date`, `close`, `change_pct`, `source_name`, `fetched_at`, unique `(symbol, trade_date)`). Implement `MarketDataProvider` (`FakeMarketProvider` + configured provider) covering `INDIA_VIX`, `CBOE_VIX`, `NIFTY50`, `SP500`, `NASDAQ`, `NIKKEI`, `US10Y`, `IN10Y`, `USDINR`, `DXY`, `RBI_REPO`.
 
-### P1 — correctness, architecture & security baseline
+### `[!]` V5.2 — Commodities & Input-Cost Spread Monitor (`legacy 8.3`) *(Needs Decision F)*
+- **Prompt:** Track `BRENT_CRUDE`, `GOLD`, `COPPER`, `ALUMINIUM`, `HRC_STEEL`, `THERMAL_COAL`, `PALM_OIL` in `MarketTick` + add `backend/commodity_sector_map.json` mapping input moves to producing vs consuming canonical sectors (e.g., Crude up → Upstream `up`, Paints/Aviation/Tyres margin `down`).
 
-#### [x] H1 Python lint + format (Ruff)  — done 2026-11-15
-**Done:**
-- Added `backend/pyproject.toml` targeting Python 3.14, line length 100, lint rules `["E", "F", "I", "UP", "B"]`.
-- Added `backend/requirements-dev.txt` with `ruff>=0.17.0`, `mypy>=2.4.0`, `pytest-cov>=7.0.0`.
-- Formatted and linted backend files (`ruff format`, `ruff check --fix`); fixed long lines and added `strict=True` to `zip()`.
-- Updated `.github/workflows/ci.yml` backend job to install `requirements-dev.txt` and run `ruff check .` and `ruff format --check .`.
-- **Verified:** `ruff check .` and `ruff format --check .` clean (0 warnings, 0 errors); 25 pytest tests pass; frontend lint/typegen/tsc clean.
-**Original prompt:**
-> Add Ruff as the backend linter+formatter. Put config in `backend/pyproject.toml`
-> (target py3.14, line length 100, rules E,F,I,UP,B). Add a dev-deps file
-> (`backend/requirements-dev.txt`) with `ruff`, `mypy`, `pytest-cov`. Add CI steps
-> `ruff check .` and `ruff format --check .` in the backend job. Fix all existing
-> violations.
-**Acceptance:** `ruff check` and `ruff format --check` pass in CI; no behaviour change.
+### `[ ]` V5.3 — Deterministic Macro Regime Engine & `/macro` Panel
+- **Prompt:** Pure `macro_regime.py` computing 5d/20d Z-scores/moves and emitting flags (`INDIA_VIX_SPIKE`, `CRUDE_SURGE`, `DXY_STRENGTH`, `YIELD_INVERSION`, `RATE_CYCLE_SHIFT`). Expose `GET /api/macro` and build `/macro` UI page with explicit `"As of"` timestamps.
 
-#### [x] H2 Python static typing (mypy)  — done 2026-11-15
-**Done:**
-- Added mypy configuration to `backend/pyproject.toml` (`disallow_untyped_defs = true`, `warn_unused_ignores = true`, `no_implicit_optional = true`, `check_untyped_defs = true`, `warn_redundant_casts = true`).
-- Added third-party untyped library overrides for `feedparser` and `apscheduler.*`.
-- Added missing type annotations in `backend/app/ingest.py` (`parse_published`) and `backend/app/main.py` (`lifespan`, `event_generator`).
-- Added `mypy app` step to `.github/workflows/ci.yml`.
-- **Verified:** `mypy app` clean (0 errors in 9 source files); 25 pytest tests pass; ruff format and lint pass.
-**Original prompt:**
-> Add mypy for `backend/app` (reasonably strict: `disallow_untyped_defs`,
-> `warn_unused_ignores`, `no_implicit_optional`). Config in `pyproject.toml`. Add a
-> CI step `mypy app`. Fix real type errors; justify any `# type: ignore`.
-**Acceptance:** `mypy app` is clean in CI.
-
-#### [x] H3 Database migrations (Alembic)  — done 2026-11-15
-**Done:**
-- Initialized Alembic under `backend/alembic/` with `alembic.ini`.
-- Configured `alembic/env.py` to target `Base.metadata`, read `settings.database_url`, and enable `render_as_batch=True` on SQLite.
-- Autogenerated baseline migration `65b6f5261d25_initial_schema_sources_articles.py` covering `sources` and `articles` (with `cluster_id` and all indexes).
-- Replaced hand-written DDL / `create_all` in `app/db.py` and `app/main.py` with `run_migrations()` running `upgrade head` on startup (with graceful auto-stamping if baseline tables exist).
-- Documented `alembic upgrade head` and `alembic revision --autogenerate` in `README.md`.
-- Added CI step `alembic upgrade head` on temp DB before `pytest` in `.github/workflows/ci.yml`.
-- Added unit test in `tests/test_db.py` verifying a fresh DB is built completely by migrations.
-- **Verified:** All 26 pytests pass; `alembic upgrade head` runs cleanly; `ruff` and `mypy` clean.
-**Original prompt:**
-> Replace the hand-written `ALTER TABLE` in `app/db.py` with Alembic. Init
-> `backend/alembic/`, wire `env.py` to read `settings.database_url` and target
-> `Base.metadata`, autogenerate the initial migration (sources, articles incl.
-> `cluster_id`), and make startup run `alembic upgrade head` (or document it as a
-> deploy step) instead of `create_all`+DDL. Tests/CI run `alembic upgrade head`
-> against a temp SQLite DB before `pytest`. Document `alembic revision --autogenerate`
-> and `upgrade head` in the README.
-**Acceptance:** a fresh DB is built entirely by migrations; no manual DDL remains in
-app code; CI migrates then tests; every later schema change ships as a migration.
-
-#### [x] H4 Pinned, reproducible dependencies  — done 2026-11-15
-**Done:**
-- Created `backend/requirements.in` keeping abstract dependency specifications.
-- Created `backend/requirements-dev.in` for dev/CI tools (`ruff`, `mypy`, `pytest-cov`, `pip-tools`).
-- Compiled fully-pinned, reproducible `backend/requirements.txt` and `backend/requirements-dev.txt` using `pip-tools`.
-- Confirmed GitHub Actions CI installs from the pinned lockfiles, and frontend uses `npm ci` with `package-lock.json`.
-- **Verified:** All 25 pytests pass, `ruff` checks pass, `mypy` checks pass.
-**Original prompt:**
-> Pin backend deps: keep intent in `backend/requirements.in`, compile a fully
-> pinned `backend/requirements.txt` (uv or pip-tools). CI installs from the pinned
-> file. (Frontend already has `package-lock.json`; ensure CI uses `npm ci`.)
-**Acceptance:** installs are reproducible from the lockfiles; CI uses them.
-
-#### [ ] H10 Scheduler safe under multiple workers  ← fixes a real bug
-> Ensure ingestion runs exactly once regardless of web-worker count. Move the
-> scheduler out of the request workers: add a dedicated entrypoint
-> (`python -m app.worker`) that runs APScheduler, and have the web app start its
-> in-process scheduler ONLY when `settings.run_scheduler` is true AND a single
-> worker is used. In the (deferred) compose/deploy, run the worker as its own
-> service. Document the two run modes.
-**Acceptance:** with >1 web worker, ingestion does not duplicate; a single scheduler
-owns the interval; documented.
-
-#### [ ] H6 API rate limiting
-> Add per-IP rate limiting (e.g. `slowapi`) to the public REST endpoints, limits in
-> settings (default ~60/min), returning 429 + `Retry-After`. Give SSE its own
-> sensible policy (or exempt it). Unit-test the limiter.
-**Acceptance:** exceeding the limit returns 429; limits are configurable; tested.
-
-#### [ ] H7 Security headers + strict CORS
-> Add a backend middleware setting `X-Content-Type-Options: nosniff`,
-> `Referrer-Policy`, `X-Frame-Options: DENY`, and a minimal `Permissions-Policy`.
-> Add security headers in `frontend/next.config.ts`. Confirm CORS origins come only
-> from `settings.cors_origins` (no `*`).
-**Acceptance:** headers present on responses; CORS limited to configured origins; test.
-
-#### [ ] H12 Branch protection + PR flow  ← fixes the 7.1 process issue
-> **DEFERRED by the user (2026-11-15): leave branch protection off for now.** The PR
-> flow is already being followed voluntarily (H1–H4 all went through PRs #1–#4), so
-> this is low-urgency. Revisit before/at deploy. When enabling:
-> **Context:** Task 7.1 was pushed straight to `main`; the work order requires a PR
-> per task. Protect `main` on GitHub: require a PR, require the CI check to pass,
-> block direct pushes and force-pushes (require 1 review if feasible). Delete the
-> stale `task-7.1-model-provider` branch (already gone locally) and the merged
-> `task-h1..h4` branches. **Admin rights needed — if the agent cannot set this via
-> `gh api`, STOP and ask the human to toggle it in GitHub settings.**
-**Acceptance:** direct pushes to `main` are rejected; CI is a required check; stale
-branches removed.
-
-### P2 — quality, tests & observability
-
-#### [ ] H5 Coverage + endpoint tests
-> Add `pytest-cov`; CI prints coverage and fails under a threshold (start 70%,
-> raise over time). Add API tests for `/api/articles` (category/source/q/paging/
-> group), `/api/sources`, `/api/notifications`, and health endpoints.
-**Acceptance:** coverage enforced in CI; the listed endpoints have tests.
-
-#### [ ] H8 Structured logging + request logging
-> Replace `logging.basicConfig` with structured (JSON) logging, level from env. Add
-> middleware logging each request once (method, path, status, duration_ms) with a
-> generated request id echoed in an `X-Request-ID` response header.
-**Acceptance:** logs are structured; each request logged once with an id.
-
-#### [ ] H9 Liveness & readiness endpoints
-> Add `/api/health/live` (process up) and `/api/health/ready` (cheap DB check,
-> returns 503 when the DB is unreachable); keep `/api/health`.
-**Acceptance:** readiness returns 503 when the DB is down; both documented.
-
-#### [ ] H11 Dependabot + secret scanning
-> Add `.github/dependabot.yml` (pip, npm, github-actions; weekly). Add a `gitleaks`
-> CI job on PRs. Verify it fails on a planted dummy secret, then remove the dummy.
-**Acceptance:** dependabot config valid; gitleaks runs in CI and catches a secret.
-
-#### [ ] H14 Frontend format + component tests
-> Add Prettier (+ `prettier --check` in CI). Add Vitest + React Testing Library with
-> a few tests (NotificationBell render/badge, a feed item, grouped "+N more" badge).
-**Acceptance:** `prettier --check` passes in CI; component tests run in CI.
-
-### P3 — polish & ops niceties
-
-#### [ ] H13 Repo hygiene
-> `LICENSE` is already added (**Apache-2.0**, decision H). Add the rest:
-> `CONTRIBUTING.md` (run/test/PR steps), `.editorconfig`, a PR template + issue
-> templates under `.github/`, and `.pre-commit-config.yaml` (ruff for backend,
-> eslint+prettier for frontend). Add a short `NOTICE` file (project name + year) to
-> accompany the Apache licence.
-**Acceptance:** files present; `pre-commit run --all-files` works locally.
-
-#### [ ] H15 Error tracking (Sentry), opt-in
-> Integrate Sentry in backend and frontend, enabled only when `MI_SENTRY_DSN` /
-> `NEXT_PUBLIC_SENTRY_DSN` is set; a no-op (and zero overhead) otherwise. No DSN in git.
-**Acceptance:** no DSN → nothing sent; with a DSN → an error is captured; no secret committed.
-
-#### [ ] H16 Caching / conditional requests on read APIs
-> Add short-TTL `Cache-Control` and `ETag` to `/api/articles` and `/api/sources`
-> (SSE stays uncached); return `304` on a matching `If-None-Match`.
-**Acceptance:** read responses carry `Cache-Control`/`ETag`; a matching ETag yields 304.
+### `[ ]` V5.4 — Economic Calendar & Seasonality Grid (`legacy 8.1, 8.4`)
+- **Prompt:** Add `backend/economic_calendar.json` (RBI MPC, CPI, WPI, GDP, IIP) + `economic_events` table + `/api/economic-events` + `/calendar` page. Add `backend/seasonality.json` + month-grid section clearly labelled `"Historical tendency only — not a forecast"`.
 
 ---
 
-## 13. Review log
+## 11. Vertical V6 — Corporate Actions, Dividends & Insider Footprint
 
-Verifications done by the reviewing agent (this is a record, not a to-do):
-
-- **2026-11-15 — Task 7.1 (model-provider interface): PASS.** Read all code; 25
-  backend tests pass; CI green on `main`. Config defaults are safe (`llm_provider=fake`,
-  no key). **Finding:** committed directly to `main` instead of via a PR → tracked as
-  **H12** (branch protection). Provider is correct but not yet consumed (expected; 7.2
-  wires it in).
-
-- **2026-11-15 — Tasks H1–H4 (Ruff, mypy, Alembic, pinned deps): PASS.** All four
-  landed via proper PRs (#1–#4), each with CI green — the 7.1 direct-push issue is
-  fixed. Verified locally: `ruff check` + `ruff format --check` clean (15 files);
-  `mypy app` clean (9 files); `alembic upgrade head` builds a fresh DB
-  (`sources`, `articles`, `alembic_version`); **26** pytest pass. **Migration
-  adoption confirmed on real data:** running `run_migrations()` against the existing
-  753-row `app.db` stamped it at baseline `65b6f5261d25` and preserved all 753 rows
-  and `cluster_id` — no data loss. The manual `ALTER TABLE` is gone; `main.py` calls
-  `run_migrations()` on startup. Frontend lint/typegen/tsc still green. No bugs.
-  **Open:** H12 branch protection not yet enabled (see note on H12); the
-  Starlette/httpx test deprecation warning persists (tracked as **17.2**).
-
-- **2026-11-16 — Task 7.2 (article tagging): COMPLETED by the reviewer.** Antigravity
-  had left 7.2 ~40% done and uncommitted (tagger + ArticleTag model only), failing
-  ruff and missing the migration, ingestion wiring, API filters and tests. The
-  reviewer finished it: fixed ruff E501, added migration `57012fa04baa`, wired
-  tagging into `store_entries`, added `?event_type`/`?sector` filters + tag fields in
-  `ArticleOut`, and wrote 11 tests. Verified ruff + mypy clean, 37 pytest pass, real
-  753-row DB migrates with no data loss. Committed straight to `main` per the user
-  ("everything in main; we're only building it").
-
-- **2026-11-16 — Task 7.3 (impact records): COMPLETED.** Built `impact.py` with strict Pydantic
-  schema (`ImpactResult`, `SectorImpact`), validation rejecting invalid confidence, missing sources,
-  or non-standard directions/horizons, and markdown-fence stripping. Added `ArticleImpact` model
-  and Alembic migration `276a9725bc9b` creating `impacts` table. Wired into `store_entries`: policy,
-  govt_capex, commodity, and flows articles trigger impact inference; invalid model outputs are
-  dropped/logged without crashing ingestion. Added `GET /api/impacts?article_id=` endpoint (404 on
-  missing) and `has_impact` on `ArticleOut` (with joinedload). Added 14 new tests (51 total passed).
-  Ruff and mypy clean; frontend lint, next typegen, and tsc pass; real 753-row DB migrated cleanly.
+- `[ ]` **V6.1 — Dividends & Corporate Actions (`legacy Decision A`):** Add `CorporateAction` model (`instrument_id`, `action_type`: `dividend | buyback | bonus | split | demerger | rights`, `amount_or_ratio`, `ex_date`, `record_date`, `source_url`) populated from `exchange_filings` (`V2.2`). Expose `GET /api/actions`.
+- `[ ]` **V6.2 — Order-Book & Capex Commissioning Materiality:** Extract `order_value_cr` / `capex_cr` from order-win & plant-commissioning filings; compute `materiality_pct = order_value_cr / mcap_cr * 100` against `Instrument.mcap_cr` (`V2.1`) and flag `>= 10%` as `material_order`.
+- `[ ]` **V6.3 — Insider / Promoter & Bulk Deal Footprint + `/actions` UI:** Track promoter open-market buys/sells, pledge changes, SAST, and bulk/block disclosures into `insider_activity` + build `/actions` UI page with filter by action type and materiality.
 
 ---
 
-## 14. Phase 5 — Cross-impact intelligence (the core thesis)
+## 12. Vertical V7 — Layer 1 Specialized News & Social Agents
 
-This is the product's reason to exist: *"distant, related events have deep impact on
-each other."* Phase 2 produces a per-article impact record; Phase 5 connects those
-records across articles into sector-level signals and a relationship graph. **Build
-after Phase 2 (needs 7.2 tags + 7.3 impacts); can interleave with Phase 3.**
-Everything here is **descriptive and informational** — it reports observed/model-
-inferred links from the news, with sources + confidence, and **never** a buy/sell
-call. All numbers carry their supporting article links and an "as of" window; no
-invented data.
-
-### [ ] 14.1 Canonical sector/entity taxonomy
-> Create a curated taxonomy so tags and impacts stay consistent: a seed
-> `backend/taxonomy.json` of sectors (+ optional sub-sectors) and an alias→canonical
-> map. Add a pure `normalize_sector(name) -> str | None` used by tagging (7.2) and
-> impacts (7.3) so "IT"/"Information Technology"/"Tech" collapse to one sector.
-> Unit-test the map. No model call.
-**Acceptance:** alias variants resolve to one canonical sector; tagging/impacts use it.
-
-### [ ] 14.2 Impact aggregation API
-> Add `GET /api/impact-summary?from=&to=&sector=` that aggregates stored impact
-> records (7.3) into cross-sector signals: per sector, counts of first/second-order
-> up/down/mixed, the dominant horizon, average confidence, and up to N supporting
-> article links. Pure SQL/Python over existing rows — **no model calls**. Every value
-> carries its source articles and the "as of" window. Tests with fixtures.
-**Acceptance:** returns sector signals with counts, confidence and source links; adds
-no inference beyond what is stored; tested.
-
-### [ ] 14.3 Sector relationship graph
-> Derive the cross-impact graph from stored impacts: directed edges
-> first-order sector → second-order sector, weighted by frequency and confidence.
-> Expose `GET /api/impact-graph?from=&to=` returning nodes (sectors) and edges (with
-> supporting article links + confidence). It DESCRIBES links observed in the news; it
-> is not advice. Pure aggregation; tested with fixtures.
-**Acceptance:** returns nodes + edges each backed by source articles and confidence;
-no buy/sell framing.
-
-### [ ] 14.4 Impact explorer UI
-> A `/impact` page: choose a sector and see what is affecting it now — first- and
-> second-order drivers with direction arrows, horizon, confidence bars and source
-> links, plus a simple visual of the relationship graph (14.3). Clearly labelled
-> "model-generated, informational only, not investment advice" with "as of" dates.
-> Renders gracefully with no data. Light/dark, phone width.
-**Acceptance:** the page shows a sector's drivers + the graph from the APIs;
-disclaimers visible; empty state handled.
-
-### [ ] 14.5 Weekly digest  (Decision J — delivery channel)
-> **Decision first (STOP and ask): on-site page only, or email too?** Build a `/digest`
-> page first (no email needed): the week's top cross-sector signals from 14.2 with
-> source links and disclaimers. If email is later chosen, send via a provider behind
-> config — no addresses or keys in git.
-**Acceptance:** `/digest` summarizes the week's top signals with sources; email is
-deferred behind decision J.
+- `[ ]` **V7.1 — Demand & Order-Book Radar (`demand_signals`):** LLM/rule extractor (`app/ai/demand_radar.py`) detecting demand triggers (`govt_order`, `pli_subsidy`, `capex_cycle`, `export_tailwind`, `supply_shortage`) with `theme`, `direction`, `magnitude`, `horizon`, `evidence`, `confidence`. Strict Pydantic validation + `FakeProvider` tests.
+- `[ ]` **V7.2 — Policy & Central-Bank Circular Agent (`policy_signals`):** Structured extractor for RBI/SEBI/Ministry/Fed/ECB actions (`rate_decision`, `liquidity`, `risk_weight`, `tariff`, `regulation`), impacted sectors, and `effective_date`.
+- `[ ]` **V7.3 — Credit, Liquidity & Trade-Tariff Agent (`credit_trade_signals`):** Tracks rating upgrades/downgrades (CRISIL/ICRA/CARE), RBI LAF liquidity shifts, and DGTR anti-dumping / export-duty actions.
+- `[ ]` **V7.4 — Agent Telemetry & LLM Dead-Letter Queue (`/admin` Inspector):** Add `agent_runs` (agent name, latency, status, tokens) and `llm_dead_letters` (article/post ref, raw prompt summary, raw invalid LLM text, Pydantic error) tables. Add `/admin` tab to inspect & replay dead letters.
 
 ---
 
-## 15. Phase 6 — Public-product readiness
+## 13. Vertical V8 — Layer 2 Durable Research Engine, Dependency Graph & Memory Retention
 
-Polish needed before a public launch. **Do before deploy (section 6.5).**
-
-### [ ] 15.1 Methodology & disclaimer page
-> Add an `/about` (methodology) page: what Market Intel is, the data sources, how AI
-> impact inference works, what confidence means, update cadence, and a clear
-> disclaimer — informational only, not investment advice, no buy/sell calls (SEBI).
-> Link it in the header/footer.
-**Acceptance:** page explains sources + method + disclaimer and is linked site-wide.
-
-### [ ] 15.2 SEO & social metadata
-> Per-page metadata (unique title/description), Open Graph + Twitter cards, plus
-> `sitemap.xml` and `robots.txt` via Next metadata routes, and a site name/favicon.
-> No PII in URLs.
-**Acceptance:** pages have unique titles/descriptions + OG tags; sitemap and robots served.
-
-### [ ] 15.3 Accessibility pass
-> Audit a11y: semantic landmarks, visible focus states, keyboard nav for the bell and
-> menus, light/dark contrast, aria labels, reduced-motion. Fix issues and add
-> `eslint-plugin-jsx-a11y` to the frontend lint in CI.
-**Acceptance:** no critical a11y issues; a11y lint runs in CI.
-
-### [ ] 15.4 Privacy-friendly analytics  (Decision K — tool)
-> **Decision first (STOP and ask): which tool (self-hosted Plausible/Umami) or none.**
-> If chosen, add behind config — no cookies/PII, site-id/DSN from env not git, default
-> off.
-**Acceptance:** analytics active only when configured; no PII; nothing committed.
-
-### [ ] 15.5 Resilient UI states & performance
-> Polish empty/loading/error states across pages; add a global error boundary; confirm
-> the feed paginates well at scale; add DB indexes for the new filterable columns
-> (`event_type`, `sector`, `cluster_id`) and confirm the grouped query stays fast
-> (no N+1).
-**Acceptance:** every page has graceful states; indexes exist for filterable columns;
-no obvious N+1.
+- `[ ]` **V8.1 — Supply-Chain & Firm Dependency Knowledge Graph:** Add `themes`, `value_chain_roles`, and `dependency_edges` (`theme_id`, `role_id`, `instrument_id`, `exposure_type`: `direct | component | byproduct | substitute`, `evidence_url`, `evidence_quote`, `verification_status`: `verified | pending_review | rejected`). Seed initial verified themes (`smart_meters`, `industrial_ethanol`, `power_transformers`, `rail_kavach`, `data_centers`).
+- `[ ]` **V8.2 — Durable `ResearchJob` & `ResearchTask` DAG Runner:** Build crash-resumable job/subtask tables (`research_jobs`, `research_tasks` with `step_index`, `status`, `cursor`, `checkpoint_json`, `retry_count`) inspired by plan-and-execute agents: a failed run resumes from its last completed subtask rather than restarting.
+- `[ ]` **V8.3 — Grounded Dependency Discovery Workflow:** When `demand_radar` (`V7.1`) fires on a theme, trigger a `ResearchJob`: `T1` decompose value-chain roles → `T2` query local filings, articles & fact store → `T3` verify NSE/BSE listing via `resolve_company()` → `T4` insert candidate edges as `pending_review` (never auto-live without citation!).
+- `[ ]` **V8.4 — Corporate Fact Store & Admin Graph Curation Queue:** Add `company_facts` (disclosed segment revenue % & capacity from filings) and `/admin` Curation tab to Approve/Reject `pending_review` dependency edges in one click.
+- `[ ]` **V8.5 — Stateful Memory Retention & TTL Compaction Worker:** Add `retention_worker.py` (configurable TTLs: e.g. raw `social_posts` `30d`, `research_tasks` scratchpads `14d`, `llm_dead_letters` `30d`, preserving rows linked to any `Finding`). Show table row-counts and `"Run Compaction"` in `/admin`.
 
 ---
 
-## 16. Data operations backlog
+## 14. Vertical V9 — Layer 3 Main Synthesis Engine, Cross-Impact & Smart Bell
 
-### [ ] 16.1 Backfill clustering for existing articles
-> One-off idempotent `python -m app.backfill_clusters` that assigns `cluster_id` to
-> the pre-existing NULL-cluster rows using the ingestion logic, in time order, so
-> historical duplicates group too. Include a `--dry-run`. Test on a fixture.
-**Acceptance:** historical duplicate headlines share a cluster afterwards; re-running
-is a no-op.
-
-### [ ] 16.2 Seed-data curation workflow
-> The calendar, FII/DII, commodity, seasonality and taxonomy data are human-curated
-> JSON seeds. Add a JSON schema per seed, a `python -m app.validate_seeds` check wired
-> into CI, and README notes on how to edit them.
-**Acceptance:** a malformed seed fails CI; the edit process is documented.
-
-### [ ] 16.3 Replacement for blocked govt source  (Decision B)
-> Find a permitted, machine-readable govt/policy source to replace PIB (blocks bots).
-> **Do not spoof user agents.** If nothing free exists, STOP and ask about a licensed
-> feed or a manual seed.
-**Acceptance:** a permitted source is ingested, or the decision is escalated with options.
-
-### [ ] 16.4 Clustering quality improvements
-> From review feedback: guard against over-clustering very short headlines — the
-> `max(dice, containment)` score can hit 1.0 when one headline's tokens are a subset
-> of another's. Require a minimum informative-token count and/or `dice >= t` in
-> addition to containment. Fix the stale "Jaccard" comment in `cluster.py`. Add
-> regression tests for the short-headline case.
-**Acceptance:** a short generic headline no longer absorbs a longer unrelated story;
-tests cover it.
+- `[ ]` **V9.1 — Cross-Impact Aggregation & Graph APIs (`legacy 14.2, 14.3`):** Add `GET /api/impact-summary?from=&to=&sector=` and `GET /api/impact-graph?from=&to=` (pure SQL/Python over normalized `impacts` — zero LLM calls, every edge backed by source links + confidence).
+- `[ ]` **V9.2 — Contradiction ("Devil's Advocate") Checker:** Pure/assisted check comparing candidate bullish/bearish thesis against opposing signals in `MarketTick` (`V5.3`), `credit_trade_signals` (`V7.3`), and `flows` (`V4.3`) to attach `counter_signals[]`.
+- `[ ]` **V9.3 — Main Synthesis Engine & Significance Gate (`findings`):** Correlates Layer 1 signals + Layer 2 macro/flows/dependency graph into `findings` (`title`, `finding_type`, `severity`, `first_order`, `second_order`, `linked_instruments`, `counter_signals`, `confidence`, `evidence_urls`, `created_at`). Emits a Finding ONLY when Significance Gate passes (`corroborated` OR official `filing/regulator`, `confidence >= threshold`, outside `cooldown_hours`).
+- `[ ]` **V9.4 — Smart SSE Notification Bell & Admin Threshold Tuner:** Upgrade `/api/stream` and `NotificationBell.tsx` to stream **Findings** by default (eliminating raw RSS noise), with an optional toggle for raw articles, plus `/admin` controls to tune confidence threshold & cooldown and inspect suppressed signals.
+- `[ ]` **V9.5 — `/impact` Explorer & `/digest` Weekly Page (`legacy 14.4, 14.5`):** Build `/impact` (sector driver view + relationship graph visual) and `/digest` (weekly cross-sector summary with sources + SEBI disclaimer).
 
 ---
 
-## 17. Review-fix backlog (small, from code review)
+## 15. Vertical V10 — Layer 4 FDE Calibration & Narrative Velocity
 
-### [ ] 17.1 README config accuracy
-> The frontend reads `NEXT_PUBLIC_API_URL` (`frontend/app/lib.ts`), but the README
-> "Configuration" section says `API_URL`. Correct the README.
-**Acceptance:** README names the actual env var.
+- `[ ]` **V10.1 — Narrative Velocity & "Priced-In" Detector:** Compute `7d` vs `30d` mention velocity per theme alongside `20d` median price move of linked verified instruments (`V2.1` + `V5.1`), tagging findings as `Early Signal`, `Developing`, or `Crowded / Extended` (strictly descriptive).
+- `[ ]` **V10.2 — Outcome Snapshotter & Calibration Dashboard (`finding_outcomes`):** Automatically record benchmark (`NIFTY50`) and linked-instrument returns at `T0`, `T+5d`, `T+20d`, `T+60d` after every Finding. Expose hit-rate & confidence calibration curves in `/admin/calibration`.
 
-### [ ] 17.2 Clean up the test deprecation warning
-> `pytest` prints a Starlette/httpx `TestClient` deprecation warning. Resolve it
-> (pin/adjust the test client or dependency) so CI output stays clean; keep tests green.
-**Acceptance:** suite passes with no deprecation warning.
+---
 
-### [ ] 17.3 Fix cluster.py docstring metric name
-> `cluster.py` calls its metric "Jaccard" but implements Dice + containment. Correct
-> the comment (also covered by 16.4; do whichever lands first).
-**Acceptance:** comment matches the implementation.
+## 16. Vertical V11 & V12 — Personalization, Hardening, Public Readiness & Deploy
+
+- `[!]` **V11.1 — User Accounts (`legacy 9.1`):** Managed auth provider (Decision G).
+- `[ ]` **V11.2 — Per-user Watchlists (`legacy 9.2`):** Saved sectors, companies, themes (`CRUD` + tests).
+- `[ ]` **V11.3 — Watchlist-Filtered Bell Alerts (`legacy 9.3`):** Filter SSE `Findings` stream by user watchlist.
+- `[ ]` **V12.1 — P1 Engineering Hardening (`legacy H6, H7, H10, H12`):** Dedicated `python -m app.worker` scheduler (fixes multi-worker duplicate ingestion bug), API rate limiting (`slowapi`), security response headers + strict CORS, GitHub branch protection.
+- `[ ]` **V12.2 — P2/P3 Hardening (`legacy H5, H8, H9, H11, H13–H16`):** `pytest-cov` threshold (`70%`), structured JSON logging + `X-Request-ID`, `/api/health/live` & `/api/health/ready`, Dependabot + `gitleaks`, Prettier + Vitest, `CONTRIBUTING.md`/pre-commit, opt-in Sentry, `ETag`/`Cache-Control`.
+- `[ ]` **V12.3 — Data Operations (`legacy 16.1–16.3`):** `python -m app.backfill_clusters`, CI schema validation (`python -m app.validate_seeds`), permitted replacement for blocked PIB source (Decision B).
+- `[ ]` **V12.4 — Public Launch Readiness (`legacy 15.1–15.5`):** `/about` methodology & SEBI disclaimer page, SEO (`sitemap.xml`, `robots.txt`, OG), `eslint-plugin-jsx-a11y` pass, privacy-friendly analytics (Decision K), error boundary + DB indexes check.
+- `[!]` **V12.5 — Containerise & Deploy (`legacy 6.5a, 6.5b` — DEFERRED LAST):** `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `.env.example`, and production provisioning (Decision D).
+
+---
+
+## 17. Open Decisions Log (STOP & Ask Before Building Blocked `[!]` Tasks)
+
+| # | Decision | Status | Needed For |
+|---|---|---|---|
+| A | Corporate actions / dividends primary source | `[~]` Revisit via BSE/NSE filings (`V2.2`) | `V6.1` |
+| B | Replacement for 403-blocked PIB govt feed | `[ ]` open | `V12.3` |
+| C | Hosted LLM provider + `MI_LLM_API_KEY` (wiring after `FakeProvider` builds) | `[ ]` open | Live AI |
+| D | Hosting provider (VPS + Compose vs PaaS vs Vercel+PaaS) | `[ ]` open | `V12.5` |
+| E | FII/DII live feed source (Permitted download / CSV / Licensed API) | `[~]` Seed + CSV + `http_json` ready via `V4` | `V4` live |
+| F | Market data & Commodities permitted API (VIX, indices, Brent, metals) | `[ ]` open | `V5.1, V5.2` |
+| G | Managed Auth provider (Clerk / Auth0 / Supabase / etc.) | `[ ]` open | `V11.1` |
+| H | Open-source LICENSE | `[x]` **Apache-2.0** (`LICENSE` in repo) | Done |
+| I | PR-based flow on `main` | `[x]` **Decided 2026-11-15** | Ongoing |
+| J | Weekly digest delivery (on-site `/digest` vs email) | `[ ]` open (default: on-site) | `V9.5` |
+| K | Privacy-friendly analytics (Plausible / Umami / none) | `[ ]` open (default: none) | `V12.4` |
+| L | X (Twitter) API v2 Bearer Token (`MI_X_BEARER_TOKEN`) | `[ ]` open (`FakeXProvider` works offline) | `V3.1` live |
+
+---
+
+## 18. Review & Verification Log
+
+- **2026-11-15 — Task 7.1 (`LLMProvider`):** PASS. 25 pytest pass; CI green.
+- **2026-11-15 — Tasks H1–H4 (Ruff, mypy, Alembic, pinned deps):** PASS via PRs #1–#4. 26 pytest pass; 753-row `app.db` migrated cleanly.
+- **2026-11-16 — Task 7.2 (`ArticleTag`):** PASS. 37 pytest pass; ruff + mypy clean.
+- **2026-11-16 — Task 7.3 (`ArticleImpact` + `/api/impacts`):** PASS. 51 pytest pass; ruff, mypy, `next typegen`, `tsc` clean; migration `276a9725bc9b` verified on 753-row DB.
+- **2026-11-30 — Task V0.1 (`ImpactCard` UI):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
+- **2026-11-30 — Task V0.2 (Canonical Sector Taxonomy):** PASS. 61 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
