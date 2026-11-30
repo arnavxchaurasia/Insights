@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { API_BASE as API_URL } from "./lib";
+import ImpactCard from "./ImpactCard";
 import NotificationBell from "./NotificationBell";
 
 const PAGE_SIZE = 30;
@@ -22,6 +23,9 @@ type Article = {
   source: { id: number; name: string; category: string };
   cluster_id?: string | null;
   also_covered_by?: number;
+  event_type?: string | null;
+  sectors?: string[];
+  has_impact?: boolean;
 };
 
 type ArticlePage = { items: Article[]; has_more: boolean };
@@ -175,6 +179,15 @@ async function Feed({ searchParams }: { searchParams: SearchParams }) {
                 {a.title}
               </a>
               {a.summary && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{a.summary}</p>}
+              {a.has_impact === true && (
+                <ImpactCard
+                  articleId={a.id}
+                  sourceUrl={a.url}
+                  sourceName={a.source.name}
+                  eventType={a.event_type}
+                  sectors={a.sectors}
+                />
+              )}
             </li>
           ))}
         </ul>
