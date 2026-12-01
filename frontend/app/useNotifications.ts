@@ -86,6 +86,7 @@ export function useNotifications() {
           id: 1000000 + f.id,
           title: `[Finding] ${f.title}`,
           source: f.sector || "Synthesis",
+          category: "synthesis",
           url: "/digest",
           published_at: f.created_at || new Date().toISOString(),
         };
