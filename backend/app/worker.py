@@ -6,15 +6,20 @@ import time
 
 from app.config import settings
 from app.db import SessionLocal
-from app.ingest import sync_sources
+from app.filings.ingest import sync_filings
+from app.ingest import run_ingest, sync_sources
 
 log = logging.getLogger("app.worker")
 
 
 def run_once() -> None:
-    """Run one synchronous ingestion pass."""
+    """Run one synchronous ingestion + filings pass."""
     with SessionLocal() as session:
         sync_sources(session)
+    run_ingest()
+    if settings.filings_provider != "fake":
+        with SessionLocal() as session:
+            sync_filings(session)
 
 
 def main() -> None:
@@ -34,9 +39,9 @@ def main() -> None:
     while running:
         try:
             run_once()
-            log.info("worker sync_sources completed")
+            log.info("worker run_once completed")
         except Exception:
-            log.exception("worker sync_sources failed")
+            log.exception("worker run_once failed")
         time.sleep(interval)
 
 

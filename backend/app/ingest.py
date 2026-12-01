@@ -274,6 +274,8 @@ def store_entries(
                 )
                 if sig is not None:
                     data = sig.model_dump()
+                    if model_cls is PolicySignal:
+                        data["sectors_json"] = json.dumps(data.pop("sectors", []))
                     session.add(
                         model_cls(
                             article_id=article.id,

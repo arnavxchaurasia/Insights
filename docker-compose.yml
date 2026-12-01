@@ -6,24 +6,27 @@ services:
     environment:
       - MI_RUN_SCHEDULER=false
       - MI_LOG_FORMAT=json
+      - MI_DATABASE_URL=sqlite:////app/data/app.db
     volumes:
-      - ./backend/market_intel.db:/app/market_intel.db
+      - ./backend/data:/app/data
 
   worker:
     build: ./backend
     command: ["python", "-m", "app.worker"]
     environment:
       - MI_LOG_FORMAT=json
+      - MI_DATABASE_URL=sqlite:////app/data/app.db
     volumes:
-      - ./backend/market_intel.db:/app/market_intel.db
+      - ./backend/data:/app/data
     depends_on:
       - backend
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        - NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
     ports:
       - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_BASE=http://localhost:8000
     depends_on:
       - backend

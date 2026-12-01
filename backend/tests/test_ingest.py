@@ -81,3 +81,39 @@ def test_feeds_json_includes_global_and_central_bank_categories():
         assert by_cat["central_bank"].role_tag == "regulator"
         assert by_cat["global_market"].role_tag == "macro"
         assert by_cat["commodity"].role_tag == "macro"
+
+
+def test_store_entries_persists_policy_signal() -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.ai.provider import FakeProvider
+    from app.db import SessionLocal
+    from app.models import LlmDeadLetter, PolicySignal
+
+    tag = str(int(datetime.now(UTC).timestamp() * 1000))
+    provider = FakeProvider()
+    with SessionLocal() as session:
+        src = session.scalars(select(Source)).first()
+        assert src is not None
+        before_dlq = len(list(session.scalars(select(LlmDeadLetter)).all()))
+        n = store_entries(
+            session,
+            src,
+            [
+                {
+                    "link": f"https://example.com/rbi-policy-test-{tag}",
+                    "title": "RBI keeps repo rate unchanged in policy review",
+                    "summary": "MPC holds rate steady.",
+                    "published_parsed": (2026, 12, 1, 10, 0, 0, 0, 0, 0),
+                }
+            ],
+            provider=provider,
+        )
+        session.commit()
+        assert n == 1
+        rows = list(session.scalars(select(PolicySignal)).all())
+        assert len(rows) >= 1
+        after_dlq = len(list(session.scalars(select(LlmDeadLetter)).all()))
+        assert after_dlq == before_dlq
