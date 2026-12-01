@@ -10,8 +10,10 @@ from sqlalchemy.pool import StaticPool
 from app.actions import (
     compute_materiality,
     extract_corporate_action,
+    extract_insider_activity,
     extract_value_cr,
     populate_actions_from_filings,
+    populate_insider_from_filings,
     populate_order_capex_from_filings,
 )
 from app.db import Base, get_session, make_engine, run_migrations
@@ -186,5 +188,56 @@ def test_order_capex_materiality_and_api() -> None:
         assert len(mat_res.json()) == 1
         assert mat_res.json()[0]["materiality_pct"] == 15.0
         assert mat_res.json()[0]["material_order"] is True
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_insider_activity_extraction_and_api() -> None:
+    assert extract_insider_activity("Promoter acquires 2 lakh shares via open market") == (
+        "promoter_buy"
+    )
+    assert extract_insider_activity("Promoter sells 1.5% stake") == "promoter_sell"
+    assert extract_insider_activity("Disclosure of pledge creation by promoter") == "pledge_change"
+    assert extract_insider_activity("SAST Regulation 29(2) disclosure") == "sast"
+    assert extract_insider_activity("Bulk deal reported on NSE") == "bulk_deal"
+    assert extract_insider_activity("Block deal worth Rs 300 cr") == "block_deal"
+    assert extract_insider_activity("Quarterly board meeting notice") is None
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with factory() as session:
+        sync_instruments(session)
+        store_filings(
+            session,
+            [
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="IN-1",
+                    symbol_raw="INFY",
+                    headline="Bulk deal of Rs 450 cr executed on exchange",
+                    category="other",
+                    filed_at=now,
+                )
+            ],
+        )
+        assert populate_insider_from_filings(session) == 1
+        assert populate_insider_from_filings(session) == 0
+
+    def override() -> Iterator[Session]:
+        with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    client = TestClient(app)
+    try:
+        res = client.get("/api/insider-activity?activity_type=bulk_deal&symbol=INFY")
+        assert res.status_code == 200
+        assert len(res.json()) == 1
+        assert res.json()[0]["value_cr"] == 450.0
     finally:
         app.dependency_overrides.clear()

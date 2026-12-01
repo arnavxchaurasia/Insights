@@ -99,6 +99,12 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
             Calendar
           </Link>
           <Link
+            href="/actions"
+            className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            Actions
+          </Link>
+          <Link
             href="/admin"
             className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
           >

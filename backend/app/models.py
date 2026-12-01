@@ -279,3 +279,26 @@ class OrderCapexEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
     instrument: Mapped[Instrument | None] = relationship()
+
+
+class InsiderActivity(Base):
+    __tablename__ = "insider_activity"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filing_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exchange_filings.id", ondelete="SET NULL"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    activity_type: Mapped[str] = mapped_column(String(30), index=True)
+    party_name: Mapped[str] = mapped_column(String(200), default="")
+    value_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    disclosed_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    headline: Mapped[str] = mapped_column(String(1000), default="")
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+
+    instrument: Mapped[Instrument | None] = relationship()

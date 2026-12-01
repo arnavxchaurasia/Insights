@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from .models import CorporateAction, ExchangeFiling, OrderCapexEvent
+from .models import CorporateAction, ExchangeFiling, InsiderActivity, OrderCapexEvent
 
 ACTION_TYPES = frozenset({"dividend", "buyback", "bonus", "split", "demerger", "rights"})
 MATERIALITY_THRESHOLD_PCT = 10.0
@@ -143,6 +143,61 @@ def populate_order_capex_from_filings(session: Session, now: datetime | None = N
                 headline=filing.headline[:1000],
                 source_url=filing.attachment_url[:1000],
                 created_at=ts,
+            )
+        )
+        inserted += 1
+
+    if inserted > 0:
+        session.commit()
+    return inserted
+
+
+def extract_insider_activity(headline: str) -> str | None:
+    """Classify promoter/insider/SAST/bulk/block disclosures from a filing headline."""
+    if not headline:
+        return None
+    lower = headline.lower()
+    if "sast" in lower or "substantial acquisition" in lower:
+        return "sast"
+    if "pledge" in lower or "encumbrance" in lower:
+        return "pledge_change"
+    if "bulk deal" in lower:
+        return "bulk_deal"
+    if "block deal" in lower:
+        return "block_deal"
+    if "promoter" in lower and any(kw in lower for kw in ("buy", "bought", "acquir", "purchas")):
+        return "promoter_buy"
+    if "promoter" in lower and any(kw in lower for kw in ("sell", "sold", "dispos", "offload")):
+        return "promoter_sell"
+    return None
+
+
+def populate_insider_from_filings(session: Session) -> int:
+    """Extract insider/promoter/bulk-deal disclosures from ExchangeFiling rows idempotently."""
+    existing_filing_ids = set(
+        session.scalars(
+            select(InsiderActivity.filing_id).where(InsiderActivity.filing_id.is_not(None))
+        )
+    )
+    filings = list(session.scalars(select(ExchangeFiling).order_by(ExchangeFiling.id)))
+    inserted = 0
+
+    for filing in filings:
+        if filing.id in existing_filing_ids:
+            continue
+        activity_type = extract_insider_activity(filing.headline)
+        if activity_type is None:
+            continue
+        session.add(
+            InsiderActivity(
+                filing_id=filing.id,
+                instrument_id=filing.instrument_id,
+                activity_type=activity_type,
+                party_name=filing.company_raw[:200],
+                value_cr=extract_value_cr(filing.headline),
+                disclosed_at=filing.filed_at,
+                headline=filing.headline[:1000],
+                source_url=filing.attachment_url[:1000],
             )
         )
         inserted += 1

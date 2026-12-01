@@ -29,6 +29,7 @@ from .models import (
     CorporateAction,
     EconomicEvent,
     ExchangeFiling,
+    InsiderActivity,
     InstitutionalFlow,
     Instrument,
     OrderCapexEvent,
@@ -492,6 +493,47 @@ def list_order_capex(
             )
         )
     stmt = stmt.order_by(OrderCapexEvent.id.desc()).limit(limit).offset(offset)
+    return list(session.scalars(stmt))
+
+
+class InsiderActivityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    activity_type: str
+    party_name: str
+    value_cr: float | None
+    disclosed_at: datetime
+    headline: str
+    source_url: str
+    instrument: FilingInstrumentOut | None = None
+
+    @field_serializer("disclosed_at")
+    def _ser_disclosed_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+@app.get("/api/insider-activity", response_model=list[InsiderActivityOut])
+def list_insider_activity(
+    session: SessionDep,
+    activity_type: Annotated[str | None, Query(max_length=30)] = None,
+    symbol: Annotated[str | None, Query(max_length=50)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[InsiderActivity]:
+    stmt = select(InsiderActivity).options(joinedload(InsiderActivity.instrument))
+    if activity_type and activity_type.strip():
+        stmt = stmt.where(InsiderActivity.activity_type == activity_type.strip().lower())
+    if symbol and symbol.strip():
+        clean_sym = symbol.strip().upper()
+        stmt = stmt.join(InsiderActivity.instrument).where(
+            or_(
+                func.upper(Instrument.nse_symbol) == clean_sym,
+                func.upper(Instrument.bse_code) == clean_sym,
+            )
+        )
+    stmt = stmt.order_by(InsiderActivity.disclosed_at.desc(), InsiderActivity.id.desc())
+    stmt = stmt.limit(limit).offset(offset)
     return list(session.scalars(stmt))
 
 
