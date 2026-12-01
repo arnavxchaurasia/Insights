@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+import { API_BASE } from "../lib";
 
 interface FindingItem {
   id: number;
@@ -66,7 +65,9 @@ export default function WeeklyDigestPage() {
           Weekly Cross-Impact Digest
         </h1>
         <p className="text-sm text-zinc-500">
-          Synthesized high-significance findings and Devil&apos;s Advocate contradictions (7d)
+          Synthesized high-significance findings and Devil&apos;s Advocate contradictions · As of{" "}
+          {new Date().toISOString().slice(0, 10)} (7d window) · Informational only — not investment
+          advice
         </p>
       </div>
 

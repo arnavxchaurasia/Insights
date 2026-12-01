@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+import { API_BASE } from "../lib";
 
 interface SectorSummary {
   sector: string;
-  positive: number;
-  negative: number;
-  mixed: number;
-  total: number;
+  up_count: number;
+  down_count: number;
+  mixed_count: number;
+  total_mentions: number;
   avg_confidence: number;
 }
 
 interface GraphEdge {
   source: string;
   target: string;
+  order: number;
   direction: string;
-  weight: number;
-  avg_confidence: number;
+  why: string;
+  confidence: number;
 }
 
 export default function ImpactExplorerPage() {
@@ -63,7 +63,9 @@ export default function ImpactExplorerPage() {
             Cross-Impact Explorer
           </h1>
           <p className="text-sm text-zinc-500">
-            First-order sector impacts and second-order propagation edges
+            First-order sector impacts and second-order propagation edges · As of{" "}
+            {new Date().toISOString().slice(0, 10)} (30d window) · Informational only — not
+            investment advice
           </p>
         </div>
         <input
@@ -101,9 +103,10 @@ export default function ImpactExplorerPage() {
                       </span>
                     </div>
                     <div className="mt-2 flex gap-3 text-xs">
-                      <span className="text-emerald-600">+{s.positive} pos</span>
-                      <span className="text-rose-600">-{s.negative} neg</span>
-                      <span className="text-zinc-500">{s.total} total</span>
+                      <span className="text-emerald-600">+{s.up_count ?? 0} up</span>
+                      <span className="text-rose-600">-{s.down_count ?? 0} down</span>
+                      <span className="text-zinc-500">{s.mixed_count ?? 0} mixed</span>
+                      <span className="text-zinc-500">{s.total_mentions ?? 0} total</span>
                     </div>
                   </div>
                 ))}
@@ -124,8 +127,9 @@ export default function ImpactExplorerPage() {
                     <tr>
                       <th className="px-4 py-2">Source</th>
                       <th className="px-4 py-2">Target</th>
+                      <th className="px-4 py-2">Order</th>
                       <th className="px-4 py-2">Direction</th>
-                      <th className="px-4 py-2">Weight</th>
+                      <th className="px-4 py-2">Why</th>
                       <th className="px-4 py-2">Confidence</th>
                     </tr>
                   </thead>
@@ -134,9 +138,12 @@ export default function ImpactExplorerPage() {
                       <tr key={`${e.source}-${e.target}-${idx}`}>
                         <td className="px-4 py-2 font-medium">{e.source}</td>
                         <td className="px-4 py-2">{e.target}</td>
+                        <td className="px-4 py-2">{e.order}</td>
                         <td className="px-4 py-2">{e.direction}</td>
-                        <td className="px-4 py-2">{e.weight}</td>
-                        <td className="px-4 py-2">{(e.avg_confidence * 100).toFixed(0)}%</td>
+                        <td className="px-4 py-2 text-xs text-zinc-500">{e.why}</td>
+                        <td className="px-4 py-2">
+                          {((Number(e.confidence) || 0) * 100).toFixed(0)}%
+                        </td>
                       </tr>
                     ))}
                   </tbody>
