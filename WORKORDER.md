@@ -128,7 +128,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V6.2` | Order-book & Capex Commissioning tracker (`order_value / market_cap` materiality) | — | `[x]` | `V2.1, V2.2` |
 | `V6.3` | Promoter buying, pledge changes, SAST & Bulk/Block deal tracker + `/actions` UI | — | `[x]` | `V2.2, V6.1` |
 | **V7** | **Layer 1 Specialized News & Social Agents** | | | |
-| `V7.1` | Demand & Order-Book Radar (`demand_signals`: govt orders, PLI, capex, export shifts) | — | `[ ]` | `V0.2` |
+| `V7.1` | Demand & Order-Book Radar (`demand_signals`: govt orders, PLI, capex, export shifts) | — | `[x]` | `V0.2` |
 | `V7.2` | Policy & Regulatory Circular Agent (`policy_signals`: RBI repo/CRR/LTV, SEBI, Fed) | — | `[ ]` | `V0.2` |
 | `V7.3` | Credit, Liquidity & Trade-Tariff Agent (rating downgrades, LAF, DGTR duties) | — | `[ ]` | `V0.2` |
 | `V7.4` | Agent Run Telemetry & LLM Dead-Letter Queue + `/admin` Dead-Letter Inspector | — | `[ ]` | `V1.4, V7.1` |
@@ -291,7 +291,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 ## 12. Vertical V7 — Layer 1 Specialized News & Social Agents
 
-- `[ ]` **V7.1 — Demand & Order-Book Radar (`demand_signals`):** LLM/rule extractor (`app/ai/demand_radar.py`) detecting demand triggers (`govt_order`, `pli_subsidy`, `capex_cycle`, `export_tailwind`, `supply_shortage`) with `theme`, `direction`, `magnitude`, `horizon`, `evidence`, `confidence`. Strict Pydantic validation + `FakeProvider` tests.
+- `[x]` **V7.1 — Demand & Order-Book Radar (`demand_signals`):** LLM/rule extractor (`app/ai/demand_radar.py`) detecting demand triggers (`govt_order`, `pli_subsidy`, `capex_cycle`, `export_tailwind`, `supply_shortage`) with `theme`, `direction`, `magnitude`, `horizon`, `evidence`, `confidence`. Strict Pydantic validation + `FakeProvider` tests.
 - `[ ]` **V7.2 — Policy & Central-Bank Circular Agent (`policy_signals`):** Structured extractor for RBI/SEBI/Ministry/Fed/ECB actions (`rate_decision`, `liquidity`, `risk_weight`, `tariff`, `regulation`), impacted sectors, and `effective_date`.
 - `[ ]` **V7.3 — Credit, Liquidity & Trade-Tariff Agent (`credit_trade_signals`):** Tracks rating upgrades/downgrades (CRISIL/ICRA/CARE), RBI LAF liquidity shifts, and DGTR anti-dumping / export-duty actions.
 - `[ ]` **V7.4 — Agent Telemetry & LLM Dead-Letter Queue (`/admin` Inspector):** Add `agent_runs` (agent name, latency, status, tokens) and `llm_dead_letters` (article/post ref, raw prompt summary, raw invalid LLM text, Pydantic error) tables. Add `/admin` tab to inspect & replay dead letters.
@@ -382,3 +382,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V6.1 (Corporate Actions & `/api/actions`):** PASS. 104 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`6c4081f4fd84`) clean.
 - **2026-12-01 — Task V6.2 (Order-Book & Capex Materiality):** PASS. 105 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`e6c6af604de0`) clean.
 - **2026-12-01 — Task V6.3 (Insider Activity & `/actions` UI):** PASS. 106 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`531528fc8573`), `eslint`, `next typegen`, `tsc` clean.
+- **2026-12-01 — Task V7.1 (Demand & Order-Book Radar):** PASS. 109 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`38c9765afd56`) clean.

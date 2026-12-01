@@ -1,3 +1,4 @@
+from .demand_radar import DemandSignalResult, extract_demand_signal, parse_demand_response
 from .impact import (
     DIRECTIONS,
     HORIZONS,
@@ -14,6 +15,7 @@ from .tagger import EVENT_TYPES, EventType, TagResult, parse_tag_response, tag_a
 
 __all__ = [
     "DIRECTIONS",
+    "DemandSignalResult",
     "EVENT_TYPES",
     "HORIZONS",
     "IMPACT_EVENT_TYPES",
@@ -27,7 +29,9 @@ __all__ = [
     "SectorImpact",
     "TagResult",
     "analyze_impact",
+    "extract_demand_signal",
     "get_llm_provider",
+    "parse_demand_response",
     "parse_impact_response",
     "parse_tag_response",
     "tag_article",

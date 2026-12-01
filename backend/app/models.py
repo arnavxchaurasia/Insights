@@ -302,3 +302,23 @@ class InsiderActivity(Base):
     source_url: Mapped[str] = mapped_column(String(1000), default="")
 
     instrument: Mapped[Instrument | None] = relationship()
+
+
+class DemandSignal(Base):
+    __tablename__ = "demand_signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int | None] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    trigger_type: Mapped[str] = mapped_column(String(40), index=True)
+    theme: Mapped[str] = mapped_column(String(120), index=True)
+    direction: Mapped[str] = mapped_column(String(20), default="up")
+    magnitude: Mapped[str] = mapped_column(String(80), default="")
+    horizon: Mapped[str] = mapped_column(String(30), default="1-4q")
+    evidence: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
