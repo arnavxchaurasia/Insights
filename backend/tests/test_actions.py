@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -18,9 +18,9 @@ from app.actions import (
 )
 from app.db import Base, get_session, make_engine, run_migrations
 from app.entities import sync_instruments
-from app.filings import FilingRecord, store_filings
+from app.filings import FakeFilingsProvider, FilingRecord, store_filings, sync_filings
 from app.main import app
-from app.models import Instrument
+from app.models import CorporateAction, InsiderActivity, Instrument, OrderCapexEvent
 
 
 def test_corporate_actions_migration(tmp_path: Path) -> None:
@@ -241,3 +241,45 @@ def test_insider_activity_extraction_and_api() -> None:
         assert res.json()[0]["value_cr"] == 450.0
     finally:
         app.dependency_overrides.clear()
+
+
+def test_sync_filings_wires_all_three_extractors() -> None:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with Session(engine) as session:
+        sync_instruments(session)
+        provider = FakeFilingsProvider(
+            [
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="SYNC-1",
+                    symbol_raw="BALRAMCHIN",
+                    headline="Board recommends interim dividend of Rs 2.50 per share",
+                    category="dividend",
+                    filed_at=now,
+                ),
+                FilingRecord(
+                    exchange="BSE",
+                    external_id="SYNC-2",
+                    symbol_raw="BEL",
+                    headline="BEL wins Rs 1,200 cr defence order",
+                    category="order_win",
+                    filed_at=now,
+                ),
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="SYNC-3",
+                    symbol_raw="INFY",
+                    headline="Bulk deal of Rs 300 cr executed on exchange",
+                    category="other",
+                    filed_at=now,
+                ),
+            ]
+        )
+        inserted = sync_filings(session, provider=provider)
+        assert inserted == 3
+        assert len(list(session.scalars(select(CorporateAction)))) == 1
+        assert len(list(session.scalars(select(OrderCapexEvent)))) == 1
+        assert len(list(session.scalars(select(InsiderActivity)))) == 1

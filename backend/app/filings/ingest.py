@@ -3,6 +3,11 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..actions import (
+    populate_actions_from_filings,
+    populate_insider_from_filings,
+    populate_order_capex_from_filings,
+)
 from ..entities import resolve_company
 from ..models import ExchangeFiling, Instrument
 from .provider import FilingRecord, FilingsProvider, get_filings_provider
@@ -70,4 +75,8 @@ def sync_filings(
     """Fetch filings from configured (or injected) FilingsProvider and store new rows."""
     prov = provider or get_filings_provider()
     records = prov.fetch_filings()
-    return store_filings(session, records)
+    inserted = store_filings(session, records)
+    populate_actions_from_filings(session)
+    populate_order_capex_from_filings(session)
+    populate_insider_from_filings(session)
+    return inserted
