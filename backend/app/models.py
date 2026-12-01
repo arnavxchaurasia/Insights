@@ -472,3 +472,22 @@ class CompanyFact(Base):
     as_of_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     source_url: Mapped[str] = mapped_column(String(1000), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    theme: Mapped[str] = mapped_column(String(120), index=True)
+    sector: Mapped[str] = mapped_column(String(80), index=True, default="")
+    direction: Mapped[str] = mapped_column(String(20), default="mixed")
+    title: Mapped[str] = mapped_column(String(240))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    significance_score: Mapped[float] = mapped_column(Float, index=True)
+    confidence: Mapped[float] = mapped_column(Float)
+    contradiction_count: Mapped[int] = mapped_column(Integer, default=0)
+    contradictions_json: Mapped[str] = mapped_column(Text, default="[]")
+    evidence_json: Mapped[str] = mapped_column(Text, default="[]")
+    affected_tickers_json: Mapped[str] = mapped_column(Text, default="[]")
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)

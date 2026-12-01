@@ -744,3 +744,50 @@ def get_contradictions(
     with SessionLocal() as session:
         items = find_contradictions(session, window_days=days, sector=sector)
         return {"days": days, "count": len(items), "items": [c.to_dict() for c in items]}
+
+
+@app.get("/api/findings")
+def get_findings(
+    limit: int = Query(default=50, ge=1, le=200),
+    min_significance: float = Query(default=0.0, ge=0.0, le=1.0),
+    sector: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """Return active synthesized findings from the Main Synthesis Engine."""
+    from app.ai.synthesis import list_findings
+
+    with SessionLocal() as session:
+        rows = list_findings(session, limit=limit, min_significance=min_significance, sector=sector)
+        return {
+            "count": len(rows),
+            "items": [
+                {
+                    "id": r.id,
+                    "theme": r.theme,
+                    "sector": r.sector,
+                    "direction": r.direction,
+                    "title": r.title,
+                    "summary": r.summary,
+                    "significance_score": r.significance_score,
+                    "confidence": r.confidence,
+                    "contradiction_count": r.contradiction_count,
+                    "contradictions": json.loads(r.contradictions_json or "[]"),
+                    "evidence": json.loads(r.evidence_json or "[]"),
+                    "affected_tickers": json.loads(r.affected_tickers_json or "[]"),
+                    "created_at": r.created_at.isoformat(),
+                }
+                for r in rows
+            ],
+        }
+
+
+@app.post("/api/findings/synthesize")
+def run_findings_synthesis(
+    days: int = Query(default=30, ge=1, le=365),
+    min_significance: float = Query(default=0.55, ge=0.0, le=1.0),
+) -> dict[str, Any]:
+    """Run the Main Synthesis Engine & Significance Gate on recent signals."""
+    from app.ai.synthesis import synthesize_findings
+
+    with SessionLocal() as session:
+        created = synthesize_findings(session, window_days=days, min_significance=min_significance)
+        return {"created": len(created), "ids": [f.id for f in created]}

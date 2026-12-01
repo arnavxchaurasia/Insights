@@ -22,13 +22,16 @@ from app.models import (
 def test_contradiction_checker_and_api() -> None:
     Base.metadata.create_all(bind=engine)
     now = datetime.now(UTC).replace(tzinfo=None)
+    tag = str(int(now.timestamp() * 1000))
     with SessionLocal() as session:
-        src = Source(name="TestSrc", url="https://example.com/rss", category="business")
+        src = Source(
+            name=f"TestSrc-{tag}", url=f"https://example.com/rss-{tag}", category="business"
+        )
         session.add(src)
         session.flush()
         a1 = Article(
-            url="https://example.com/c1",
-            url_hash="c1_hash",
+            url=f"https://example.com/c1-{tag}",
+            url_hash=f"c1_hash_{tag}",
             title="Power demand surges",
             source_id=src.id,
             published_at=now,
@@ -36,8 +39,8 @@ def test_contradiction_checker_and_api() -> None:
             fetched_at=now,
         )
         a2 = Article(
-            url="https://example.com/c2",
-            url_hash="c2_hash",
+            url=f"https://example.com/c2-{tag}",
+            url_hash=f"c2_hash_{tag}",
             title="Power demand slows",
             source_id=src.id,
             published_at=now,
