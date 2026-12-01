@@ -255,3 +255,27 @@ class CorporateAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
     instrument: Mapped[Instrument | None] = relationship()
+
+
+class OrderCapexEvent(Base):
+    __tablename__ = "order_capex_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filing_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exchange_filings.id", ondelete="SET NULL"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    event_kind: Mapped[str] = mapped_column(String(20), index=True)
+    value_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    materiality_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    material_order: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    headline: Mapped[str] = mapped_column(String(1000), default="")
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+    instrument: Mapped[Instrument | None] = relationship()

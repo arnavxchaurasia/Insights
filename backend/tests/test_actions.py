@@ -7,11 +7,18 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.actions import extract_corporate_action, populate_actions_from_filings
+from app.actions import (
+    compute_materiality,
+    extract_corporate_action,
+    extract_value_cr,
+    populate_actions_from_filings,
+    populate_order_capex_from_filings,
+)
 from app.db import Base, get_session, make_engine, run_migrations
 from app.entities import sync_instruments
 from app.filings import FilingRecord, store_filings
 from app.main import app
+from app.models import Instrument
 
 
 def test_corporate_actions_migration(tmp_path: Path) -> None:
@@ -103,5 +110,81 @@ def test_populate_actions_and_api_endpoint() -> None:
         assert len(div.json()) == 1
         assert div.json()[0]["amount_or_ratio"] == "Rs 3.50"
         assert div.json()[0]["instrument"]["nse_symbol"] == "BALRAMCHIN"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_order_capex_materiality_and_api() -> None:
+    assert extract_value_cr("Company wins Rs 1,250.50 cr order") == 1250.50
+    assert extract_value_cr("Board approves ₹ 400 crore capex") == 400.0
+    assert extract_value_cr("General order update") is None
+
+    assert compute_materiality(500.0, 4000.0) == (12.5, True)
+    assert compute_materiality(200.0, 4000.0) == (5.0, False)
+    assert compute_materiality(200.0, None) == (None, False)
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with factory() as session:
+        session.add(
+            Instrument(
+                isin="INE119A01028",
+                nse_symbol="BALRAMCHIN",
+                bse_code="500038",
+                company_name="Balrampur Chini Mills Limited",
+                canonical_sector="Sugar & Ethanol",
+                mcap_tier="small",
+                mcap_cr=10000.0,
+                aliases_json="[]",
+                active=True,
+                updated_at=now,
+            )
+        )
+        session.commit()
+        store_filings(
+            session,
+            [
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="OC-1",
+                    symbol_raw="BALRAMCHIN",
+                    headline="BALRAMCHIN commissions Rs 1,500 cr ethanol plant",
+                    category="capex",
+                    filed_at=now,
+                ),
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="OC-2",
+                    symbol_raw="BALRAMCHIN",
+                    headline="BALRAMCHIN wins Rs 250 cr supply order",
+                    category="order_win",
+                    filed_at=now,
+                ),
+            ],
+        )
+        assert populate_order_capex_from_filings(session) == 2
+        assert populate_order_capex_from_filings(session) == 0
+
+    def override() -> Iterator[Session]:
+        with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    client = TestClient(app)
+    try:
+        all_res = client.get("/api/order-capex")
+        assert all_res.status_code == 200
+        assert len(all_res.json()) == 2
+
+        mat_res = client.get("/api/order-capex?material_only=true&symbol=BALRAMCHIN")
+        assert mat_res.status_code == 200
+        assert len(mat_res.json()) == 1
+        assert mat_res.json()[0]["materiality_pct"] == 15.0
+        assert mat_res.json()[0]["material_order"] is True
     finally:
         app.dependency_overrides.clear()

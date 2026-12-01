@@ -31,6 +31,7 @@ from .models import (
     ExchangeFiling,
     InstitutionalFlow,
     Instrument,
+    OrderCapexEvent,
     Source,
 )
 from .taxonomy import normalize_sector
@@ -450,6 +451,47 @@ def list_corporate_actions(
             )
         )
     stmt = stmt.order_by(CorporateAction.id.desc()).limit(limit).offset(offset)
+    return list(session.scalars(stmt))
+
+
+class OrderCapexOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_kind: str
+    value_cr: float | None
+    materiality_pct: float | None
+    material_order: bool
+    headline: str
+    source_url: str
+    created_at: datetime
+    instrument: FilingInstrumentOut | None = None
+
+    @field_serializer("created_at")
+    def _ser_created_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+@app.get("/api/order-capex", response_model=list[OrderCapexOut])
+def list_order_capex(
+    session: SessionDep,
+    material_only: bool = False,
+    symbol: Annotated[str | None, Query(max_length=50)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[OrderCapexEvent]:
+    stmt = select(OrderCapexEvent).options(joinedload(OrderCapexEvent.instrument))
+    if material_only:
+        stmt = stmt.where(OrderCapexEvent.material_order.is_(True))
+    if symbol and symbol.strip():
+        clean_sym = symbol.strip().upper()
+        stmt = stmt.join(OrderCapexEvent.instrument).where(
+            or_(
+                func.upper(Instrument.nse_symbol) == clean_sym,
+                func.upper(Instrument.bse_code) == clean_sym,
+            )
+        )
+    stmt = stmt.order_by(OrderCapexEvent.id.desc()).limit(limit).offset(offset)
     return list(session.scalars(stmt))
 
 
