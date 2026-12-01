@@ -91,7 +91,7 @@ def test_synthesis_engine_and_significance_gate() -> None:
                 DemandSignal(
                     article_id=None,
                     trigger_type="rumor",
-                    theme="NicheNoise",
+                    theme=f"NicheNoise-{tag}",
                     direction="up",
                     magnitude="tiny",
                     horizon="1q",
@@ -106,7 +106,7 @@ def test_synthesis_engine_and_significance_gate() -> None:
         created = synthesize_findings(session, window_days=30, min_significance=0.55)
         themes = {f.theme for f in created}
         assert "Solar" in themes
-        assert "NicheNoise" not in themes
+        assert f"NicheNoise-{tag}" not in themes
 
     client = TestClient(app)
     res = client.get("/api/findings?sector=Solar")

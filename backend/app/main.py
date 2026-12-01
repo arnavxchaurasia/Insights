@@ -702,11 +702,72 @@ def _fetch_new(since_id: int) -> list[dict]:
         return _fetch_notifications(session, since_id, 50, newest_first=False)
 
 
+_BELL_CONFIG: dict[str, Any] = {
+    "min_significance": 0.6,
+    "cooldown_seconds": 300,
+}
+
+
+def _fetch_finding_notifications(
+    session: Session, since_finding_id: int, limit: int, min_sig: float
+) -> list[dict[str, Any]]:
+    from app.models import Finding
+
+    stmt = (
+        select(Finding)
+        .where(
+            Finding.status == "active",
+            Finding.id > since_finding_id,
+            Finding.significance_score >= min_sig,
+        )
+        .order_by(Finding.id.desc())
+        .limit(limit)
+    )
+    return [
+        {
+            "id": f.id,
+            "kind": "finding",
+            "theme": f.theme,
+            "sector": f.sector,
+            "direction": f.direction,
+            "title": f.title,
+            "significance_score": f.significance_score,
+            "confidence": f.confidence,
+            "created_at": f.created_at.isoformat(),
+        }
+        for f in session.scalars(stmt)
+    ]
+
+
+@app.get("/api/admin/bell-config")
+def get_bell_config() -> dict[str, Any]:
+    """Return current Smart SSE Bell threshold and cooldown settings."""
+    return dict(_BELL_CONFIG)
+
+
+@app.post("/api/admin/bell-config")
+def update_bell_config(
+    min_significance: float = Query(default=0.6, ge=0.0, le=1.0),
+    cooldown_seconds: int = Query(default=300, ge=0, le=86400),
+) -> dict[str, Any]:
+    """Update Smart SSE Bell threshold and cooldown settings."""
+    _BELL_CONFIG["min_significance"] = min_significance
+    _BELL_CONFIG["cooldown_seconds"] = cooldown_seconds
+    return dict(_BELL_CONFIG)
+
+
 @app.get("/api/notifications")
 def notifications(session: SessionDep, limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
-    """Newest-first notification items for the initial panel, plus the current max id."""
+    """Findings-first notification items for the bell panel, plus the current max id."""
     items = _fetch_notifications(session, 0, limit, newest_first=True)
-    return {"items": items, "latest_id": items[0]["id"] if items else 0}
+    min_sig = float(_BELL_CONFIG["min_significance"])
+    findings = _fetch_finding_notifications(session, 0, limit, min_sig)
+    return {
+        "findings": findings,
+        "items": items,
+        "latest_id": items[0]["id"] if items else 0,
+        "latest_finding_id": findings[0]["id"] if findings else 0,
+    }
 
 
 @app.get("/api/stream")
@@ -715,10 +776,23 @@ async def stream(request: Request, since_id: Annotated[int, Query(ge=0)] = 0) ->
 
     async def event_generator() -> AsyncIterator[str]:
         last_id = since_id or await asyncio.to_thread(_current_max_id)
+        last_finding_id = 0
+        last_finding_ts = 0.0
         while not await request.is_disconnected():
             for row in await asyncio.to_thread(_fetch_new, last_id):
                 last_id = row["id"]
                 yield f"event: article\ndata: {json.dumps(row, ensure_ascii=False)}\n\n"
+            now_ts = asyncio.get_running_loop().time()
+            cooldown = int(_BELL_CONFIG["cooldown_seconds"])
+            if now_ts - last_finding_ts >= cooldown:
+                min_sig = float(_BELL_CONFIG["min_significance"])
+                with SessionLocal() as s:
+                    new_findings = _fetch_finding_notifications(s, last_finding_id, 5, min_sig)
+                if new_findings:
+                    last_finding_id = max(f["id"] for f in new_findings)
+                    last_finding_ts = now_ts
+                    for f_row in reversed(new_findings):
+                        yield f"event: finding\ndata: {json.dumps(f_row, ensure_ascii=False)}\n\n"
             yield ": keepalive\n\n"
             await asyncio.sleep(settings.sse_poll_seconds)
 

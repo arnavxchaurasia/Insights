@@ -142,7 +142,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V9.1` | Cross-Impact Aggregation API (`/api/impact-summary`) & Graph API (`/api/impact-graph`) | `14.2, 14.3` | `[x]` | `V0.2, 7.3` |
 | `V9.2` | Contradiction ("Devil's Advocate") Checker (opposing macro/commodity/credit signals) | — | `[x]` | `V5.3, V7.1–V7.3` |
 | `V9.3` | Main Synthesis Engine & Significance Gate (`findings` table: L1 + L2 + Graph) | — | `[x]` | `V4.3, V8.1, V9.2` |
-| `V9.4` | Smart SSE Bell upgrade (Findings-first bell + cooldown/threshold tuner in `/admin`) | — | `[ ]` | `V9.3, V1.4` |
+| `V9.4` | Smart SSE Bell upgrade (Findings-first bell + cooldown/threshold tuner in `/admin`) | — | `[x]` | `V9.3, V1.4` |
 | `V9.5` | `/impact` Explorer UI + `/digest` Weekly Cross-Impact Digest | `14.4, 14.5` | `[ ]` | `V9.1` |
 | **V10** | **Layer 4 FDE Calibration & Narrative Velocity** | | | |
 | `V10.1` | Narrative Velocity & "Priced-In" Detector (7d/30d velocity + 20d price move) | — | `[ ]` | `V5.1, V9.3` |
@@ -394,3 +394,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V9.1 (Cross-Impact Aggregation & Graph APIs):** PASS. 126 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V9.2 (Contradiction / Devil's Advocate Checker):** PASS. 127 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V9.3 (Main Synthesis Engine & Significance Gate):** PASS. 128 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
+- **2026-12-01 — Task V9.4 (Smart SSE Bell Upgrade & Threshold/Cooldown Tuner):** PASS. 129 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
