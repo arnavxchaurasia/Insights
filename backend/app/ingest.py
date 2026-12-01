@@ -17,12 +17,31 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .ai import IMPACT_EVENT_TYPES, analyze_impact, get_llm_provider, tag_article
+from .ai import (
+    IMPACT_EVENT_TYPES,
+    analyze_impact,
+    extract_credit_trade_signal,
+    extract_demand_signal,
+    extract_policy_signal,
+    get_llm_provider,
+    tag_article,
+)
 from .ai.provider import LLMProvider
 from .cluster import assign_cluster_id
 from .config import settings
 from .db import SessionLocal
-from .models import Article, ArticleImpact, ArticleTag, Source, Subscription
+from .models import (
+    AgentRun,
+    Article,
+    ArticleImpact,
+    ArticleTag,
+    CreditTradeSignal,
+    DemandSignal,
+    LlmDeadLetter,
+    PolicySignal,
+    Source,
+    Subscription,
+)
 from .subscriptions import update_subscription_telemetry
 
 log = logging.getLogger(__name__)
@@ -232,6 +251,58 @@ def store_entries(
                 )
 
     session.add_all(new)
+    session.flush()
+
+    # 3. Layer 1 specialized signal extractors + telemetry (AgentRun / LlmDeadLetter).
+    for article in new:
+        for agent_name, extractor, model_cls in (
+            ("demand_radar", extract_demand_signal, DemandSignal),
+            ("policy_agent", extract_policy_signal, PolicySignal),
+            ("credit_trade", extract_credit_trade_signal, CreditTradeSignal),
+        ):
+            try:
+                sig = extractor(tag_provider, article.title, article.summary)
+                status = "ok" if sig is not None else "empty"
+                session.add(
+                    AgentRun(
+                        agent_name=agent_name,
+                        latency_ms=0,
+                        status=status,
+                        tokens_used=0,
+                        created_at=now,
+                    )
+                )
+                if sig is not None:
+                    data = sig.model_dump()
+                    session.add(
+                        model_cls(
+                            article_id=article.id,
+                            created_at=now,
+                            **data,
+                        )
+                    )
+            except Exception as exc:
+                session.add(
+                    AgentRun(
+                        agent_name=agent_name,
+                        latency_ms=0,
+                        status="error",
+                        tokens_used=0,
+                        created_at=now,
+                    )
+                )
+                session.add(
+                    LlmDeadLetter(
+                        agent_name=agent_name,
+                        ref_type="article",
+                        ref_id=article.id,
+                        prompt_summary=article.title[:500],
+                        raw_output="",
+                        error_message=str(exc)[:300],
+                        created_at=now,
+                    )
+                )
+
     return len(new)
 
 

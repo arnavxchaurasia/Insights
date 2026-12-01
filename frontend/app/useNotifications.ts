@@ -75,6 +75,25 @@ export function useNotifications() {
         );
         setUnread((count) => (note.id > lastReadRef.current ? count + 1 : count));
       });
+      source.addEventListener("finding", (event) => {
+        const f = JSON.parse((event as MessageEvent).data) as {
+          id: number;
+          title: string;
+          sector?: string;
+          created_at?: string;
+        };
+        const note: Notification = {
+          id: 1000000 + f.id,
+          title: `[Finding] ${f.title}`,
+          source: f.sector || "Synthesis",
+          url: "/digest",
+          published_at: f.created_at || new Date().toISOString(),
+        };
+        setItems((prev) =>
+          prev.some((p) => p.id === note.id) ? prev : [note, ...prev].slice(0, MAX_ITEMS),
+        );
+        setUnread((count) => count + 1);
+      });
     }
 
     init();

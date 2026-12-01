@@ -38,7 +38,7 @@ def test_narrative_velocity_and_priced_in_detector() -> None:
                 direction="bullish",
                 title=f"{theme}: Bullish",
                 summary="Wagon orders",
-                significance_score=0.8,
+                significance_score=0.99,
                 confidence=0.85,
                 contradiction_count=0,
                 contradictions_json="[]",
