@@ -107,7 +107,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V1.4` | `/admin` UI: active subscriptions list, `+ Subscribe` form, 403/health matrix | — | `[x]` | `V1.3` |
 | **V2** | **Security Master & Primary Exchange Filings** | | | |
 | `V2.1` | Security Master (`instruments` table: ISIN/NSE/BSE/mcap tier) + `resolve_company()` | — | `[x]` | `V0.2` |
-| `V2.2` | `FilingsProvider` (`FakeFilingsProvider`, BSE/NSE permitted feed parser) + `exchange_filings` | — | `[ ]` | `V2.1` |
+| `V2.2` | `FilingsProvider` (`FakeFilingsProvider`, BSE/NSE permitted feed parser) + `exchange_filings` | — | `[x]` | `V2.1` |
 | `V2.3` | Wire filings into `subscriptions` + ingestion scheduler + Admin view | — | `[ ]` | `V1.1, V2.2` |
 | **V3** | **X (Twitter) Stream & Global/Macro RSS Pack** | | | |
 | `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[!]` key | `V1.1` |
@@ -218,7 +218,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Add `Instrument` model (`instruments` table): `id`, `isin` (unique), `nse_symbol` (nullable unique, indexed), `bse_code` (nullable unique, indexed), `company_name`, `canonical_sector`, `mcap_tier` (`large | mid | small | micro | unknown`), `mcap_cr` (`float | None`), `aliases_json` (`list[str]`). Add pure `resolve_company(text_or_symbol, instruments) -> Instrument | None` matching exact symbol/ISIN/BSE code first, then normalized company name/alias (strip `Ltd`, `Limited`, `India`). Never invent tickers. Unit-test `"Balrampur Chini"`, `"BALRAMCHIN"`, and non-matches returning `None`.
 - **Acceptance:** Multiple spellings resolve to one canonical `Instrument`; unknown names return `None`.
 
-### `[ ]` V2.2 — `FilingsProvider` & Exchange Announcements Model
+### `[x]` V2.2 — `FilingsProvider` & Exchange Announcements Model
 - **Files:** `backend/app/filings/provider.py` (new), `backend/app/models.py`, Alembic migration, `backend/tests/test_filings.py`
 - **Prompt:**
   > Create `ExchangeFiling` model (`exchange_filings`: `exchange` `BSE|NSE`, `external_id` unique, `instrument_id` FK nullable, `symbol_raw`, `headline`, `category` e.g. `order_win | capex | dividend | board_meeting | regulatory | other`, `attachment_url`, `filed_at`, `fetched_at`). Implement `FilingsProvider` ABC + `FakeFilingsProvider` + `BseRssFilingsProvider` / `JsonFilingsProvider` (strictly official/permitted endpoints, zero bot-spoofing). Link `instrument_id` via `resolve_company()`.
@@ -375,3 +375,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-11-30 — Task V4.3 (Flow Analytics & `GET /api/flows`):** PASS. 84 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-12-01 — Task V4.4 (`/flows` UI & Feed Link):** PASS. `eslint`, `next typegen`, `tsc --noEmit` + 84 pytest clean.
 - **2026-12-01 — Task V2.1 (Security Master `instruments` & Entity Resolver):** PASS. 89 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`9af1edea50bd`) clean.
+- **2026-12-01 — Task V2.2 (`FilingsProvider` & `exchange_filings`):** PASS. 94 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`488c54ca3e0c`) clean.

@@ -36,5 +36,11 @@ class Settings(BaseSettings):
     flows_timeout_seconds: float = 20.0
     flows_sync_on_startup: bool = False
 
+    # Exchange filings configuration (env prefix MI_FILINGS_*)
+    filings_provider: str = "fake"  # "fake" | "bse_rss" | "json"
+    filings_bse_rss_url: str = "https://www.bseindia.com/data/xml/notices.xml"
+    filings_json_url: str | None = None
+    filings_timeout_seconds: float = 20.0
+
 
 settings = Settings()

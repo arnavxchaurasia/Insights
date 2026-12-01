@@ -190,3 +190,23 @@ class Instrument(Base):
             return [str(x) for x in val] if isinstance(val, list) else []
         except Exception:
             return []
+
+
+class ExchangeFiling(Base):
+    __tablename__ = "exchange_filings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exchange: Mapped[str] = mapped_column(String(10), index=True)
+    external_id: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    symbol_raw: Mapped[str] = mapped_column(String(120), default="")
+    company_raw: Mapped[str] = mapped_column(String(250), default="")
+    headline: Mapped[str] = mapped_column(String(1000))
+    category: Mapped[str] = mapped_column(String(40), index=True, default="other")
+    attachment_url: Mapped[str] = mapped_column(String(1000), default="")
+    filed_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime)
+
+    instrument: Mapped[Instrument | None] = relationship()
