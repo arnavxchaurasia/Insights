@@ -265,3 +265,33 @@ def assign_cluster_id(
     if matching:
         return matching
     return uuid.uuid4().hex
+
+
+def backfill_missing_clusters(session: object) -> int:
+    """Assign cluster_id to any Article rows where cluster_id is NULL (16.1)."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.models import Article
+
+    assert isinstance(session, Session)
+    unclustered = list(
+        session.scalars(
+            select(Article).where(Article.cluster_id.is_(None)).order_by(Article.id.asc())
+        ).all()
+    )
+    if not unclustered:
+        return 0
+    recent: list[tuple[str, str]] = [
+        (c, t)
+        for c, t in session.execute(
+            select(Article.cluster_id, Article.title).where(Article.cluster_id.is_not(None))
+        ).all()
+        if c
+    ]
+    for art in unclustered:
+        cid = assign_cluster_id(art.title, recent)
+        art.cluster_id = cid
+        recent.append((cid, art.title))
+    session.commit()
+    return len(unclustered)
