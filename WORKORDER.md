@@ -145,7 +145,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V9.4` | Smart SSE Bell upgrade (Findings-first bell + cooldown/threshold tuner in `/admin`) | — | `[x]` | `V9.3, V1.4` |
 | `V9.5` | `/impact` Explorer UI + `/digest` Weekly Cross-Impact Digest | `14.4, 14.5` | `[x]` | `V9.1` |
 | **V10** | **Layer 4 FDE Calibration & Narrative Velocity** | | | |
-| `V10.1` | Narrative Velocity & "Priced-In" Detector (7d/30d velocity + 20d price move) | — | `[ ]` | `V5.1, V9.3` |
+| `V10.1` | Narrative Velocity & "Priced-In" Detector (7d/30d velocity + 20d price move) | — | `[x]` | `V5.1, V9.3` |
 | `V10.2` | Outcome Snapshotter (`finding_outcomes` T+5/20/60 vs benchmark) + `/admin/calibration` | — | `[ ]` | `V5.1, V9.3` |
 | **V11** | **Personalization (Phase 4)** | `9.1–9.3` | | |
 | `V11.1` | User accounts via managed auth provider | `9.1` | `[!]` auth | `V0.1` |
@@ -396,3 +396,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V9.3 (Main Synthesis Engine & Significance Gate):** PASS. 128 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V9.4 (Smart SSE Bell Upgrade & Threshold/Cooldown Tuner):** PASS. 129 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V9.5 (`/impact` Explorer UI + `/digest` Weekly Cross-Impact Digest):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
+- **2026-12-01 — Task V10.1 (Narrative Velocity & Priced-In Detector):** PASS. 130 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.

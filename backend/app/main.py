@@ -865,3 +865,15 @@ def run_findings_synthesis(
     with SessionLocal() as session:
         created = synthesize_findings(session, window_days=days, min_significance=min_significance)
         return {"created": len(created), "ids": [f.id for f in created]}
+
+
+@app.get("/api/findings/velocity")
+def get_findings_velocity(
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    """Return active findings enriched with 7d/30d narrative velocity."""
+    from app.ai.velocity import list_finding_velocities
+
+    with SessionLocal() as session:
+        items = list_finding_velocities(session, limit=limit)
+        return {"count": len(items), "items": items}
