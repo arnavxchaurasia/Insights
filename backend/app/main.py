@@ -877,3 +877,42 @@ def get_findings_velocity(
     with SessionLocal() as session:
         items = list_finding_velocities(session, limit=limit)
         return {"count": len(items), "items": items}
+
+
+@app.get("/api/admin/calibration")
+def get_admin_calibration() -> dict[str, Any]:
+    """Return FDE calibration summary (T+5/20/60 hit rate and avg alpha)."""
+    from app.ai.calibration import calibration_summary
+
+    with SessionLocal() as session:
+        return calibration_summary(session)
+
+
+@app.post("/api/admin/calibration/outcomes")
+def post_calibration_outcome(
+    finding_id: int = Query(..., ge=1),
+    horizon_days: int = Query(..., ge=1, le=365),
+    ticker: str = Query(..., min_length=1, max_length=30),
+    return_pct: float = Query(...),
+    benchmark_return_pct: float = Query(...),
+) -> dict[str, Any]:
+    """Record a T+5/20/60 outcome snapshot for a Finding."""
+    from app.ai.calibration import record_finding_outcome
+
+    with SessionLocal() as session:
+        row = record_finding_outcome(
+            session,
+            finding_id=finding_id,
+            horizon_days=horizon_days,
+            ticker=ticker,
+            return_pct=return_pct,
+            benchmark_return_pct=benchmark_return_pct,
+        )
+        return {
+            "id": row.id,
+            "finding_id": row.finding_id,
+            "horizon_days": row.horizon_days,
+            "ticker": row.ticker,
+            "alpha_pct": row.alpha_pct,
+            "hit": row.hit,
+        }

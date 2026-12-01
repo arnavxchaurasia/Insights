@@ -491,3 +491,19 @@ class Finding(Base):
     affected_tickers_json: Mapped[str] = mapped_column(Text, default="[]")
     status: Mapped[str] = mapped_column(String(20), default="active", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class FindingOutcome(Base):
+    __tablename__ = "finding_outcomes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    horizon_days: Mapped[int] = mapped_column(Integer, index=True)
+    ticker: Mapped[str] = mapped_column(String(30), index=True)
+    return_pct: Mapped[float] = mapped_column(Float)
+    benchmark_return_pct: Mapped[float] = mapped_column(Float)
+    alpha_pct: Mapped[float] = mapped_column(Float)
+    hit: Mapped[bool] = mapped_column(Boolean, default=False)
+    captured_at: Mapped[datetime] = mapped_column(DateTime)
