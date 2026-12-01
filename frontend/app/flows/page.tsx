@@ -49,12 +49,14 @@ const inrNumber = new Intl.NumberFormat("en-IN", {
 });
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "UTC",
   day: "numeric",
   month: "short",
   year: "numeric",
 });
 
 const shortDateFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "UTC",
   day: "numeric",
   month: "short",
 });
