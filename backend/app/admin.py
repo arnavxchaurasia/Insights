@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_session
-from .models import Article, Source, Subscription
+from .models import AgentRun, Article, LlmDeadLetter, Source, Subscription
 from .subscriptions import validate_subscription_candidate
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -248,3 +248,69 @@ def delete_subscription(sub_id: int, session: SessionDep) -> dict[str, object]:
     session.delete(sub)
     session.commit()
     return {"deleted": True, "id": sub_id}
+
+
+class AgentRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_name: str
+    latency_ms: int
+    status: str
+    tokens_used: int
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _ser_created_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+class DeadLetterOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_name: str
+    ref_type: str
+    ref_id: int | None
+    prompt_summary: str
+    raw_output: str
+    error_message: str
+    replayed: bool
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _ser_created_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+@router.get("/agent-runs", response_model=list[AgentRunOut])
+def list_agent_runs(session: SessionDep, limit: int = 50) -> list[AgentRun]:
+    stmt = select(AgentRun).order_by(AgentRun.created_at.desc(), AgentRun.id.desc()).limit(limit)
+    return list(session.scalars(stmt))
+
+
+@router.get("/dead-letters", response_model=list[DeadLetterOut])
+def list_dead_letters(
+    session: SessionDep,
+    replayed: bool | None = None,
+    limit: int = 50,
+) -> list[LlmDeadLetter]:
+    stmt = select(LlmDeadLetter)
+    if replayed is not None:
+        stmt = stmt.where(LlmDeadLetter.replayed.is_(replayed))
+    stmt = stmt.order_by(LlmDeadLetter.created_at.desc(), LlmDeadLetter.id.desc()).limit(limit)
+    return list(session.scalars(stmt))
+
+
+@router.post("/dead-letters/{dead_letter_id}/replay", response_model=DeadLetterOut)
+def replay_dead_letter(dead_letter_id: int, session: SessionDep) -> LlmDeadLetter:
+    row = session.get(LlmDeadLetter, dead_letter_id)
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dead-letter record not found",
+        )
+    row.replayed = True
+    session.commit()
+    session.refresh(row)
+    return row

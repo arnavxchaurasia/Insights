@@ -131,7 +131,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V7.1` | Demand & Order-Book Radar (`demand_signals`: govt orders, PLI, capex, export shifts) | — | `[x]` | `V0.2` |
 | `V7.2` | Policy & Regulatory Circular Agent (`policy_signals`: RBI repo/CRR/LTV, SEBI, Fed) | — | `[x]` | `V0.2` |
 | `V7.3` | Credit, Liquidity & Trade-Tariff Agent (rating downgrades, LAF, DGTR duties) | — | `[x]` | `V0.2` |
-| `V7.4` | Agent Run Telemetry & LLM Dead-Letter Queue + `/admin` Dead-Letter Inspector | — | `[ ]` | `V1.4, V7.1` |
+| `V7.4` | Agent Run Telemetry & LLM Dead-Letter Queue + `/admin` Dead-Letter Inspector | — | `[x]` | `V1.4, V7.1` |
 | **V8** | **Layer 2 Durable Research Engine, Dependency Graph & Memory Retention** | | | |
 | `V8.1` | Supply-Chain Knowledge Graph (`themes`, `value_chain_roles`, `dependency_edges` + seeds) | — | `[ ]` | `V2.1` |
 | `V8.2` | Durable `ResearchJob` & `ResearchTask` DAG runner (checkpointed, crash-resumable) | — | `[ ]` | `V8.1` |
@@ -385,3 +385,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V7.1 (Demand & Order-Book Radar):** PASS. 109 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`38c9765afd56`) clean.
 - **2026-12-01 — Task V7.2 (Policy & Regulatory Circular Agent):** PASS. 113 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`cf8103f8957b`) clean.
 - **2026-12-01 — Task V7.3 (Credit, Liquidity & Trade-Tariff Agent):** PASS. 116 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`43fbe5dfcac2`) clean.
+- **2026-12-01 — Task V7.4 (Agent Telemetry & LLM Dead-Letter Queue):** PASS. 117 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`abbda7a7bead`), `eslint`, `next typegen`, `tsc` clean.

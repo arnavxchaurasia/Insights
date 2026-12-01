@@ -36,6 +36,27 @@ type ValidateResult = {
   error: string | null;
 };
 
+type AgentRun = {
+  id: number;
+  agent_name: string;
+  latency_ms: number;
+  status: string;
+  tokens_used: number;
+  created_at: string;
+};
+
+type DeadLetter = {
+  id: number;
+  agent_name: string;
+  ref_type: string;
+  ref_id: number | null;
+  prompt_summary: string;
+  raw_output: string;
+  error_message: string;
+  replayed: boolean;
+  created_at: string;
+};
+
 const TOKEN_STORAGE_KEY = "mi:adminToken";
 
 const timeFormat = new Intl.DateTimeFormat("en-IN", {
@@ -133,6 +154,11 @@ export default function AdminPage() {
   const [kindFilter, setKindFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  const [tab, setTab] = useState<"subscriptions" | "telemetry">("subscriptions");
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
+  const [deadLetters, setDeadLetters] = useState<DeadLetter[]>([]);
+  const [replayingId, setReplayingId] = useState<number | null>(null);
 
   const [formKind, setFormKind] = useState<SubscriptionKind>("rss");
   const [formName, setFormName] = useState("");
@@ -327,6 +353,39 @@ export default function AdminPage() {
     }
   }
 
+  async function loadTelemetry(token: string) {
+    try {
+      const headers: HeadersInit = token ? { "X-Admin-Token": token } : {};
+      const [runsRes, dlRes] = await Promise.all([
+        fetch(`${API_BASE}/api/admin/agent-runs?limit=50`, { headers, cache: "no-store" }),
+        fetch(`${API_BASE}/api/admin/dead-letters?limit=50`, { headers, cache: "no-store" }),
+      ]);
+      if (runsRes.ok) setAgentRuns(await runsRes.json());
+      if (dlRes.ok) setDeadLetters(await dlRes.json());
+    } catch {
+      // Backend unreachable.
+    }
+  }
+
+  async function handleReplayDeadLetter(id: number) {
+    setReplayingId(id);
+    try {
+      const headers: HeadersInit = activeToken ? { "X-Admin-Token": activeToken } : {};
+      const res = await fetch(`${API_BASE}/api/admin/dead-letters/${id}/replay`, {
+        method: "POST",
+        headers,
+      });
+      if (res.ok) {
+        const updated: DeadLetter = await res.json();
+        setDeadLetters((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      }
+    } catch {
+      // Ignore network errors.
+    } finally {
+      setReplayingId(null);
+    }
+  }
+
   const counts: Record<HealthStatus, number> = {
     healthy: 0,
     degraded: 0,
@@ -401,6 +460,142 @@ export default function AdminPage() {
         <p className="py-12 text-center text-sm text-zinc-500">Checking admin access…</p>
       ) : unlocked ? (
         <div className="space-y-8">
+          <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setTab("subscriptions")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                tab === "subscriptions"
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+              }`}
+            >
+              Subscriptions
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("telemetry");
+                void loadTelemetry(activeToken);
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                tab === "telemetry"
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+              }`}
+            >
+              Agent Runs & Dead Letters
+            </button>
+          </div>
+
+          {tab === "telemetry" ? (
+            <div className="space-y-8">
+              <section>
+                <h2 className="mb-3 text-base font-semibold">
+                  LLM Dead-Letter Queue ({deadLetters.length})
+                </h2>
+                <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+                  <table className="min-w-full divide-y divide-zinc-200 text-left text-xs dark:divide-zinc-800">
+                    <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Agent</th>
+                        <th className="px-3 py-2 font-medium">Ref</th>
+                        <th className="px-3 py-2 font-medium">Prompt / Error</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {deadLetters.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-6 text-center text-zinc-500">
+                            No dead-letter records.
+                          </td>
+                        </tr>
+                      ) : (
+                        deadLetters.map((dl) => (
+                          <tr key={dl.id}>
+                            <td className="whitespace-nowrap px-3 py-2 font-medium">
+                              {dl.agent_name}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2">
+                              {dl.ref_type} #{dl.ref_id ?? "—"}
+                            </td>
+                            <td className="max-w-md px-3 py-2">
+                              <div className="truncate font-medium">{dl.prompt_summary}</div>
+                              <div className="truncate text-[11px] text-rose-600 dark:text-rose-400">
+                                {dl.error_message}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2">
+                              {dl.replayed ? "Replayed" : "Pending"}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2">
+                              <button
+                                type="button"
+                                disabled={dl.replayed || replayingId === dl.id}
+                                onClick={() => handleReplayDeadLetter(dl.id)}
+                                className="rounded border border-zinc-300 px-2 py-1 text-[11px] disabled:opacity-50 dark:border-zinc-700"
+                              >
+                                {dl.replayed ? "Done" : "Replay"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section>
+                <h2 className="mb-3 text-base font-semibold">
+                  Recent Agent Runs ({agentRuns.length})
+                </h2>
+                <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+                  <table className="min-w-full divide-y divide-zinc-200 text-left text-xs dark:divide-zinc-800">
+                    <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Agent</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Latency</th>
+                        <th className="px-3 py-2 font-medium">Tokens</th>
+                        <th className="px-3 py-2 font-medium">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {agentRuns.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-6 text-center text-zinc-500">
+                            No agent runs recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        agentRuns.map((run) => (
+                          <tr key={run.id}>
+                            <td className="whitespace-nowrap px-3 py-2 font-medium">
+                              {run.agent_name}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2">{run.status}</td>
+                            <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                              {run.latency_ms} ms
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                              {run.tokens_used}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2">
+                              {formatFetchedAt(run.created_at)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          ) : (
+            <>
           <section aria-label="Health summary">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(
@@ -727,6 +922,8 @@ export default function AdminPage() {
               </table>
             </div>
           </section>
+            </>
+          )}
         </div>
       ) : null}
     </div>

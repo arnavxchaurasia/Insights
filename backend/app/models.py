@@ -361,3 +361,28 @@ class CreditTradeSignal(Base):
     evidence: Mapped[str] = mapped_column(Text)
     confidence: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agent_name: Mapped[str] = mapped_column(String(80), index=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(30), index=True)
+    tokens_used: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class LlmDeadLetter(Base):
+    __tablename__ = "llm_dead_letters"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agent_name: Mapped[str] = mapped_column(String(80), index=True)
+    ref_type: Mapped[str] = mapped_column(String(30), default="article")
+    ref_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    prompt_summary: Mapped[str] = mapped_column(String(500), default="")
+    raw_output: Mapped[str] = mapped_column(Text, default="")
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    replayed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)

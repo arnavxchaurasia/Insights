@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.config import settings
 from app.db import Base, get_session
 from app.main import app
-from app.models import Article, Source, Subscription
+from app.models import AgentRun, Article, LlmDeadLetter, Source, Subscription
 
 _VALID_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -291,3 +291,56 @@ def test_admin_cors_allows_configured_origin_only(admin_client: TestClient) -> N
         },
     )
     assert "access-control-allow-origin" not in disallowed.headers
+
+
+def test_admin_agent_runs_and_dead_letters_replay(
+    admin_client: TestClient,
+    admin_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "admin_token", "tok")
+    headers = {"X-Admin-Token": "tok"}
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with admin_session_factory() as session:
+        session.add(
+            AgentRun(
+                agent_name="demand_radar",
+                latency_ms=145,
+                status="dead_letter",
+                tokens_used=320,
+                created_at=now,
+            )
+        )
+        dl = LlmDeadLetter(
+            agent_name="demand_radar",
+            ref_type="article",
+            ref_id=42,
+            prompt_summary="Headline: Utility awards smart meter tender",
+            raw_output="{bad json",
+            error_message="JSONDecodeError: Expecting property name",
+            replayed=False,
+            created_at=now,
+        )
+        session.add(dl)
+        session.commit()
+        dl_id = dl.id
+
+    runs_res = admin_client.get("/api/admin/agent-runs", headers=headers)
+    assert runs_res.status_code == 200
+    assert len(runs_res.json()) == 1
+    assert runs_res.json()[0]["agent_name"] == "demand_radar"
+
+    dl_res = admin_client.get("/api/admin/dead-letters?replayed=false", headers=headers)
+    assert dl_res.status_code == 200
+    assert len(dl_res.json()) == 1
+    assert dl_res.json()[0]["id"] == dl_id
+
+    replay_res = admin_client.post(f"/api/admin/dead-letters/{dl_id}/replay", headers=headers)
+    assert replay_res.status_code == 200
+    assert replay_res.json()["replayed"] is True
+
+    assert (
+        admin_client.post("/api/admin/dead-letters/99999/replay", headers=headers).status_code
+        == 404
+    )
