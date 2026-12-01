@@ -30,6 +30,7 @@ export default function WeeklyDigestPage() {
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [contradictions, setContradictions] = useState<ContradictionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [asOf, setAsOf] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -49,7 +50,10 @@ export default function WeeklyDigestPage() {
           setContradictions(c.items || []);
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setAsOf(new Date().toISOString().slice(0, 10));
+          setLoading(false);
+        }
       }
     }
     load();
@@ -66,7 +70,7 @@ export default function WeeklyDigestPage() {
         </h1>
         <p className="text-sm text-zinc-500">
           Synthesized high-significance findings and Devil&apos;s Advocate contradictions · As of{" "}
-          {new Date().toISOString().slice(0, 10)} (7d window) · Informational only — not investment
+          {asOf || "—"} (7d window) · Informational only — not investment
           advice
         </p>
       </div>

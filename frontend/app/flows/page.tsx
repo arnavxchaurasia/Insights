@@ -1,9 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 
 import { API_BASE as API_URL } from "../lib";
 import NotificationBell from "../NotificationBell";
-
-export const dynamic = "force-dynamic";
 
 type DailyFlowDay = {
   trade_date: string;
@@ -162,7 +161,15 @@ function DivergingBar({
   );
 }
 
-export default async function FlowsPage() {
+export default function FlowsPage() {
+  return (
+    <Suspense fallback={<p className="py-12 text-center text-sm text-zinc-500">Loading…</p>}>
+      <FlowsContent />
+    </Suspense>
+  );
+}
+
+async function FlowsContent() {
   const data = await loadFlows();
 
   const recentDays = data ? data.items.slice(0, 10) : [];

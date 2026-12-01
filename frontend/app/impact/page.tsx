@@ -26,6 +26,7 @@ export default function ImpactExplorerPage() {
   const [edges, setEdges] = useState<GraphEdge[]>([]);
   const [sectorFilter, setSectorFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [asOf, setAsOf] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -46,7 +47,10 @@ export default function ImpactExplorerPage() {
           setEdges(g.edges || []);
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setAsOf(new Date().toISOString().slice(0, 10));
+          setLoading(false);
+        }
       }
     }
     load();
@@ -64,7 +68,7 @@ export default function ImpactExplorerPage() {
           </h1>
           <p className="text-sm text-zinc-500">
             First-order sector impacts and second-order propagation edges · As of{" "}
-            {new Date().toISOString().slice(0, 10)} (30d window) · Informational only — not
+            {asOf || "—"} (30d window) · Informational only — not
             investment advice
           </p>
         </div>

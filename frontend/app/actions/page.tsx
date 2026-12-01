@@ -1,9 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 
 import { API_BASE as API_URL } from "../lib";
 import NotificationBell from "../NotificationBell";
-
-export const dynamic = "force-dynamic";
 
 type InstrumentRef = {
   nse_symbol: string | null;
@@ -80,7 +79,15 @@ function actionsHref(actionType: string, materialOnly: boolean): string {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default async function ActionsPage({ searchParams }: { searchParams: SearchParams }) {
+export default function ActionsPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <Suspense fallback={<p className="py-12 text-center text-sm text-zinc-500">Loading…</p>}>
+      <ActionsContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ActionsContent({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const actionType = first(sp.action_type);
   const materialOnly = first(sp.material_only) === "true";

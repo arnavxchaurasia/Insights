@@ -1,9 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 
 import { API_BASE as API_URL } from "../lib";
 import NotificationBell from "../NotificationBell";
-
-export const dynamic = "force-dynamic";
 
 type EconomicEvent = {
   id: number;
@@ -73,7 +72,15 @@ async function loadCalendar(): Promise<EconomicEventsResponse | null> {
   }
 }
 
-export default async function CalendarPage() {
+export default function CalendarPage() {
+  return (
+    <Suspense fallback={<p className="py-12 text-center text-sm text-zinc-500">Loading…</p>}>
+      <CalendarContent />
+    </Suspense>
+  );
+}
+
+async function CalendarContent() {
   const data = await loadCalendar();
 
   return (
