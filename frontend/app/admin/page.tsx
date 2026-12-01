@@ -173,6 +173,8 @@ export default function AdminPage() {
   const [replayingId, setReplayingId] = useState<number | null>(null);
   const [pendingEdges, setPendingEdges] = useState<GraphEdge[]>([]);
   const [curatingId, setCuratingId] = useState<number | null>(null);
+  const [rowCounts, setRowCounts] = useState<Record<string, number> | null>(null);
+  const [compacting, setCompacting] = useState(false);
 
   const [formKind, setFormKind] = useState<SubscriptionKind>("rss");
   const [formName, setFormName] = useState("");
@@ -370,12 +372,17 @@ export default function AdminPage() {
   async function loadTelemetry(token: string) {
     try {
       const headers: HeadersInit = token ? { "X-Admin-Token": token } : {};
-      const [runsRes, dlRes] = await Promise.all([
+      const [runsRes, dlRes, statsRes] = await Promise.all([
         fetch(`${API_BASE}/api/admin/agent-runs?limit=50`, { headers, cache: "no-store" }),
         fetch(`${API_BASE}/api/admin/dead-letters?limit=50`, { headers, cache: "no-store" }),
+        fetch(`${API_BASE}/api/admin/retention/stats`, { headers, cache: "no-store" }),
       ]);
       if (runsRes.ok) setAgentRuns(await runsRes.json());
       if (dlRes.ok) setDeadLetters(await dlRes.json());
+      if (statsRes.ok) {
+        const statsData: { counts: Record<string, number> } = await statsRes.json();
+        setRowCounts(statsData.counts);
+      }
     } catch {
       // Backend unreachable.
     }
@@ -397,6 +404,25 @@ export default function AdminPage() {
       // Ignore network errors.
     } finally {
       setReplayingId(null);
+    }
+  }
+
+  async function handleRunCompaction() {
+    setCompacting(true);
+    try {
+      const headers: HeadersInit = activeToken ? { "X-Admin-Token": activeToken } : {};
+      const res = await fetch(`${API_BASE}/api/admin/retention/compact`, {
+        method: "POST",
+        headers,
+      });
+      if (res.ok) {
+        const data: { counts: Record<string, number> } = await res.json();
+        setRowCounts(data.counts);
+      }
+    } catch {
+      // Ignore network errors.
+    } finally {
+      setCompacting(false);
     }
   }
 
@@ -712,6 +738,35 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                 </div>
+              </section>
+
+              <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold">DB Footprint & TTL Compaction</h2>
+                  <button
+                    type="button"
+                    disabled={compacting}
+                    onClick={handleRunCompaction}
+                    className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:border-zinc-500 disabled:opacity-50 dark:border-zinc-700"
+                  >
+                    {compacting ? "Compacting…" : "Run Compaction"}
+                  </button>
+                </div>
+                {rowCounts ? (
+                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+                    {Object.entries(rowCounts).map(([table, count]) => (
+                      <div
+                        key={table}
+                        className="rounded border border-zinc-200 p-2 dark:border-zinc-800"
+                      >
+                        <div className="truncate text-[11px] text-zinc-500">{table}</div>
+                        <div className="mt-0.5 text-base font-semibold tabular-nums">{count}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500">Loading table counts…</p>
+                )}
               </section>
             </div>
           ) : (

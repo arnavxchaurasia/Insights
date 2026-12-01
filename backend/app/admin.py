@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_session
 from .models import AgentRun, Article, DependencyEdge, LlmDeadLetter, Source, Subscription
+from .retention_worker import get_table_row_counts, run_compaction
 from .subscriptions import validate_subscription_candidate
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -367,3 +368,14 @@ def update_graph_edge(
     session.commit()
     session.refresh(edge)
     return edge
+
+
+@router.get("/retention/stats")
+def retention_stats(session: SessionDep) -> dict[str, dict[str, int]]:
+    return {"counts": get_table_row_counts(session)}
+
+
+@router.post("/retention/compact")
+def retention_compact(session: SessionDep) -> dict[str, dict[str, int]]:
+    compacted = run_compaction(session)
+    return {"compacted": compacted, "counts": get_table_row_counts(session)}
