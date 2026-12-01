@@ -322,3 +322,23 @@ class DemandSignal(Base):
     evidence: Mapped[str] = mapped_column(Text)
     confidence: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class PolicySignal(Base):
+    __tablename__ = "policy_signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int | None] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    authority: Mapped[str] = mapped_column(String(40), index=True)
+    action_type: Mapped[str] = mapped_column(String(40), index=True)
+    sectors_json: Mapped[str] = mapped_column(Text, default="[]")
+    effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    evidence: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime)

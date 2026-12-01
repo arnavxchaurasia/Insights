@@ -129,7 +129,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V6.3` | Promoter buying, pledge changes, SAST & Bulk/Block deal tracker + `/actions` UI | — | `[x]` | `V2.2, V6.1` |
 | **V7** | **Layer 1 Specialized News & Social Agents** | | | |
 | `V7.1` | Demand & Order-Book Radar (`demand_signals`: govt orders, PLI, capex, export shifts) | — | `[x]` | `V0.2` |
-| `V7.2` | Policy & Regulatory Circular Agent (`policy_signals`: RBI repo/CRR/LTV, SEBI, Fed) | — | `[ ]` | `V0.2` |
+| `V7.2` | Policy & Regulatory Circular Agent (`policy_signals`: RBI repo/CRR/LTV, SEBI, Fed) | — | `[x]` | `V0.2` |
 | `V7.3` | Credit, Liquidity & Trade-Tariff Agent (rating downgrades, LAF, DGTR duties) | — | `[ ]` | `V0.2` |
 | `V7.4` | Agent Run Telemetry & LLM Dead-Letter Queue + `/admin` Dead-Letter Inspector | — | `[ ]` | `V1.4, V7.1` |
 | **V8** | **Layer 2 Durable Research Engine, Dependency Graph & Memory Retention** | | | |
@@ -383,3 +383,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V6.2 (Order-Book & Capex Materiality):** PASS. 105 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`e6c6af604de0`) clean.
 - **2026-12-01 — Task V6.3 (Insider Activity & `/actions` UI):** PASS. 106 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`531528fc8573`), `eslint`, `next typegen`, `tsc` clean.
 - **2026-12-01 — Task V7.1 (Demand & Order-Book Radar):** PASS. 109 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`38c9765afd56`) clean.
+- **2026-12-01 — Task V7.2 (Policy & Regulatory Circular Agent):** PASS. 113 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`cf8103f8957b`) clean.
