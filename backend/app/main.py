@@ -3,8 +3,8 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
-from typing import Annotated
+from datetime import UTC, date, datetime
+from typing import Annotated, Any
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -15,6 +15,7 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from .admin import router as admin_router
+from .calendar import load_seasonality, sync_economic_calendar
 from .config import settings
 from .db import SessionLocal, get_session, run_migrations
 from .entities import sync_instruments
@@ -25,6 +26,7 @@ from .models import (
     Article,
     ArticleImpact,
     ArticleTag,
+    EconomicEvent,
     ExchangeFiling,
     InstitutionalFlow,
     Instrument,
@@ -50,6 +52,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             sync_instruments(session)
         except Exception as exc:
             log.warning("Startup instruments sync failed: %s", exc)
+        try:
+            sync_economic_calendar(session)
+        except Exception as exc:
+            log.warning("Startup economic calendar sync failed: %s", exc)
         if settings.flows_sync_on_startup:
             try:
                 sync_flows(session)
@@ -368,6 +374,41 @@ def list_filings(
         .offset(offset)
     )
     return list(session.scalars(stmt))
+
+
+class EconomicEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_date: date
+    country: str
+    category: str
+    title: str
+    importance: str
+    source_name: str
+    notes: str
+
+
+class EconomicEventsResponse(BaseModel):
+    events: list[EconomicEventOut]
+    seasonality: dict[str, Any]
+
+
+@app.get("/api/economic-events", response_model=EconomicEventsResponse)
+def list_economic_events(
+    session: SessionDep,
+    country: Annotated[str | None, Query(max_length=20)] = None,
+    category: Annotated[str | None, Query(max_length=40)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> EconomicEventsResponse:
+    stmt = select(EconomicEvent)
+    if country and country.strip():
+        stmt = stmt.where(EconomicEvent.country == country.strip().upper())
+    if category and category.strip():
+        stmt = stmt.where(EconomicEvent.category == category.strip().lower())
+    stmt = stmt.order_by(EconomicEvent.event_date.asc(), EconomicEvent.id.asc()).limit(limit)
+    events = [EconomicEventOut.model_validate(e) for e in session.scalars(stmt)]
+    return EconomicEventsResponse(events=events, seasonality=load_seasonality())
 
 
 def _to_notification(article: Article) -> dict:

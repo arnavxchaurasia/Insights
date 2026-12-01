@@ -1,0 +1,56 @@
+[
+  {
+    "event_date": "2026-12-04",
+    "country": "IN",
+    "category": "rbi_mpc",
+    "title": "RBI Monetary Policy Committee (MPC) Decision",
+    "importance": "high",
+    "source_name": "Reserve Bank of India (Scheduled)",
+    "notes": "Bi-monthly policy repo rate and stance announcement."
+  },
+  {
+    "event_date": "2026-12-12",
+    "country": "IN",
+    "category": "cpi",
+    "title": "India CPI Inflation & IIP Industrial Output",
+    "importance": "high",
+    "source_name": "MoSPI (Scheduled)",
+    "notes": "Monthly consumer price index and index of industrial production."
+  },
+  {
+    "event_date": "2026-12-14",
+    "country": "IN",
+    "category": "wpi",
+    "title": "India WPI Wholesale Price Inflation",
+    "importance": "medium",
+    "source_name": "DPIIT (Scheduled)",
+    "notes": "Monthly wholesale price index."
+  },
+  {
+    "event_date": "2027-01-12",
+    "country": "IN",
+    "category": "cpi",
+    "title": "India CPI Inflation & IIP Industrial Output",
+    "importance": "high",
+    "source_name": "MoSPI (Scheduled)",
+    "notes": "Monthly consumer price index and industrial output."
+  },
+  {
+    "event_date": "2027-02-01",
+    "country": "IN",
+    "category": "other",
+    "title": "Union Budget Presentation",
+    "importance": "high",
+    "source_name": "Ministry of Finance (Scheduled)",
+    "notes": "Annual fiscal deficit target, capex outlay, and tax proposals."
+  },
+  {
+    "event_date": "2027-02-26",
+    "country": "IN",
+    "category": "gdp",
+    "title": "India Q3 FY27 GDP Growth Estimate",
+    "importance": "high",
+    "source_name": "MoSPI (Scheduled)",
+    "notes": "Quarterly real and nominal GDP release."
+  }
+]

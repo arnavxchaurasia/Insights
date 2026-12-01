@@ -93,6 +93,12 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
             FII / DII Flows
           </Link>
           <Link
+            href="/calendar"
+            className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            Calendar
+          </Link>
+          <Link
             href="/admin"
             className="rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300"
           >

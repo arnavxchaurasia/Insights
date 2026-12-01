@@ -1,0 +1,37 @@
+{
+  "disclaimer": "Historical tendency only — not a forecast",
+  "source_name": "Curated Sector Seasonality Reference",
+  "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  "rows": [
+    {
+      "sector": "Banking",
+      "note": "Q4 credit growth & treasury MTM around Budget/MPC",
+      "tendency": ["neutral", "neutral", "positive", "positive", "neutral", "neutral", "neutral", "neutral", "neutral", "positive", "positive", "neutral"]
+    },
+    {
+      "sector": "IT",
+      "note": "US client budget cycle (Q4/Q1) & deal ramp-ups",
+      "tendency": ["positive", "neutral", "neutral", "neutral", "neutral", "positive", "positive", "neutral", "neutral", "neutral", "positive", "positive"]
+    },
+    {
+      "sector": "Auto",
+      "note": "Festive season (Oct–Nov) & rabi/monsoon rural demand",
+      "tendency": ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "positive", "positive", "positive", "positive", "neutral"]
+    },
+    {
+      "sector": "FMCG",
+      "note": "Monsoon progress (Jun–Aug) & festive restocking",
+      "tendency": ["neutral", "neutral", "neutral", "neutral", "positive", "positive", "positive", "neutral", "neutral", "positive", "neutral", "neutral"]
+    },
+    {
+      "sector": "Infrastructure",
+      "note": "Union Budget capex & post-monsoon execution pickup",
+      "tendency": ["positive", "positive", "neutral", "neutral", "neutral", "negative", "negative", "neutral", "neutral", "positive", "positive", "positive"]
+    },
+    {
+      "sector": "Sugar & Ethanol",
+      "note": "Crushing season (Nov–Mar) & ethanol blending tenders",
+      "tendency": ["positive", "positive", "neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "positive", "positive", "neutral"]
+    }
+  ]
+}

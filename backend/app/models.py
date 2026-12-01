@@ -210,3 +210,24 @@ class ExchangeFiling(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime)
 
     instrument: Mapped[Instrument | None] = relationship()
+
+
+class EconomicEvent(Base):
+    __tablename__ = "economic_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "event_date",
+            "title",
+            "country",
+            name="uq_econ_event_date_title_country",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_date: Mapped[date] = mapped_column(Date, index=True)
+    country: Mapped[str] = mapped_column(String(20), index=True, default="IN")
+    category: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    importance: Mapped[str] = mapped_column(String(20), default="high")
+    source_name: Mapped[str] = mapped_column(String(120), default="Scheduled Release")
+    notes: Mapped[str] = mapped_column(Text, default="")

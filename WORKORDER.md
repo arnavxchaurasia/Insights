@@ -122,7 +122,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V5.1` | `MarketTick` model + `MarketDataProvider` (India VIX, global indices, yields, FX) | — | `[!]` src | `7.3` |
 | `V5.2` | Commodities & Input-Cost Spread monitor (Brent, metals, agri → sector margin map) | `8.3` | `[!]` src | `V5.1, V0.2` |
 | `V5.3` | Deterministic Macro Regime Engine (`VIX_SPIKE`, `CRUDE_SURGE`, `DXY_BREAKOUT`) + `/macro` | — | `[ ]` | `V5.1, V5.2` |
-| `V5.4` | Economic Calendar (`/calendar`, RBI/CPI/GDP/IIP seed) + Seasonality Month Grid | `8.1, 8.4` | `[ ]` | `V0.2` |
+| `V5.4` | Economic Calendar (`/calendar`, RBI/CPI/GDP/IIP seed) + Seasonality Month Grid | `8.1, 8.4` | `[x]` | `V0.2` |
 | **V6** | **Corporate Actions, Dividends & Insider Footprint** | | | |
 | `V6.1` | `CorporateAction` model + dividend/buyback/bonus/split/demerger extractor | `Dec A` | `[ ]` | `V2.2` |
 | `V6.2` | Order-book & Capex Commissioning tracker (`order_value / market_cap` materiality) | — | `[ ]` | `V2.1, V2.2` |
@@ -276,7 +276,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 ### `[ ]` V5.3 — Deterministic Macro Regime Engine & `/macro` Panel
 - **Prompt:** Pure `macro_regime.py` computing 5d/20d Z-scores/moves and emitting flags (`INDIA_VIX_SPIKE`, `CRUDE_SURGE`, `DXY_STRENGTH`, `YIELD_INVERSION`, `RATE_CYCLE_SHIFT`). Expose `GET /api/macro` and build `/macro` UI page with explicit `"As of"` timestamps.
 
-### `[ ]` V5.4 — Economic Calendar & Seasonality Grid (`legacy 8.1, 8.4`)
+### `[x]` V5.4 — Economic Calendar & Seasonality Grid (`legacy 8.1, 8.4`)
 - **Prompt:** Add `backend/economic_calendar.json` (RBI MPC, CPI, WPI, GDP, IIP) + `economic_events` table + `/api/economic-events` + `/calendar` page. Add `backend/seasonality.json` + month-grid section clearly labelled `"Historical tendency only — not a forecast"`.
 
 ---
@@ -378,3 +378,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V2.2 (`FilingsProvider` & `exchange_filings`):** PASS. 94 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`488c54ca3e0c`) clean.
 - **2026-12-01 — Task V2.3 (Filings Ingestion, Subscriptions & `/api/filings`):** PASS. 97 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-12-01 — Task V3.3 (Global Central-Bank & Macro RSS Pack):** PASS. 98 pytest pass; `ruff`, `mypy`, `eslint`, `next typegen`, `tsc` clean.
+- **2026-12-01 — Task V5.4 (Economic Calendar & Seasonality Grid):** PASS. 101 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`0138f5a52533`), `eslint`, `next typegen`, `tsc` clean.
