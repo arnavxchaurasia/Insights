@@ -386,3 +386,45 @@ class LlmDeadLetter(Base):
     error_message: Mapped[str] = mapped_column(Text, default="")
     replayed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class Theme(Base):
+    __tablename__ = "themes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150))
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ValueChainRole(Base):
+    __tablename__ = "value_chain_roles"
+    __table_args__ = (UniqueConstraint("theme_id", "role_name", name="uq_theme_role_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    theme_id: Mapped[int] = mapped_column(ForeignKey("themes.id", ondelete="CASCADE"), index=True)
+    role_name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+
+
+class DependencyEdge(Base):
+    __tablename__ = "dependency_edges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    theme_id: Mapped[int] = mapped_column(ForeignKey("themes.id", ondelete="CASCADE"), index=True)
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("value_chain_roles.id", ondelete="CASCADE"), index=True
+    )
+    instrument_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instruments.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    exposure_type: Mapped[str] = mapped_column(String(30), index=True, default="direct")
+    evidence_url: Mapped[str] = mapped_column(String(1000), default="")
+    evidence_quote: Mapped[str] = mapped_column(Text, default="")
+    verification_status: Mapped[str] = mapped_column(
+        String(30), index=True, default="pending_review"
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+    instrument: Mapped[Instrument | None] = relationship()
