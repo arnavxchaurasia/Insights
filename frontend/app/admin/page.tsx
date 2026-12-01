@@ -57,6 +57,18 @@ type DeadLetter = {
   created_at: string;
 };
 
+type GraphEdge = {
+  id: number;
+  theme_id: number;
+  role_id: number;
+  instrument_id: number | null;
+  exposure_type: string;
+  evidence_url: string;
+  evidence_quote: string;
+  verification_status: string;
+  created_at: string;
+};
+
 const TOKEN_STORAGE_KEY = "mi:adminToken";
 
 const timeFormat = new Intl.DateTimeFormat("en-IN", {
@@ -155,10 +167,12 @@ export default function AdminPage() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const [tab, setTab] = useState<"subscriptions" | "telemetry">("subscriptions");
+  const [tab, setTab] = useState<"subscriptions" | "telemetry" | "curation">("subscriptions");
   const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
   const [deadLetters, setDeadLetters] = useState<DeadLetter[]>([]);
   const [replayingId, setReplayingId] = useState<number | null>(null);
+  const [pendingEdges, setPendingEdges] = useState<GraphEdge[]>([]);
+  const [curatingId, setCuratingId] = useState<number | null>(null);
 
   const [formKind, setFormKind] = useState<SubscriptionKind>("rss");
   const [formName, setFormName] = useState("");
@@ -386,6 +400,39 @@ export default function AdminPage() {
     }
   }
 
+  async function loadCuration(token: string) {
+    try {
+      const headers: HeadersInit = token ? { "X-Admin-Token": token } : {};
+      const res = await fetch(
+        `${API_BASE}/api/admin/graph/edges?verification_status=pending_review&limit=50`,
+        { headers, cache: "no-store" },
+      );
+      if (res.ok) setPendingEdges(await res.json());
+    } catch {
+      // Backend unreachable.
+    }
+  }
+
+  async function handleCurateEdge(id: number, status: "verified" | "rejected") {
+    setCuratingId(id);
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (activeToken) headers["X-Admin-Token"] = activeToken;
+      const res = await fetch(`${API_BASE}/api/admin/graph/edges/${id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ verification_status: status }),
+      });
+      if (res.ok) {
+        setPendingEdges((prev) => prev.filter((e) => e.id !== id));
+      }
+    } catch {
+      // Ignore network errors.
+    } finally {
+      setCuratingId(null);
+    }
+  }
+
   const counts: Record<HealthStatus, number> = {
     healthy: 0,
     degraded: 0,
@@ -486,9 +533,82 @@ export default function AdminPage() {
             >
               Agent Runs & Dead Letters
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("curation");
+                void loadCuration(activeToken);
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                tab === "curation"
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+              }`}
+            >
+              Graph Curation
+            </button>
           </div>
 
-          {tab === "telemetry" ? (
+          {tab === "curation" ? (
+            <section>
+              <h2 className="mb-3 text-base font-semibold">
+                Pending Dependency Edges ({pendingEdges.length})
+              </h2>
+              <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+                <table className="min-w-full divide-y divide-zinc-200 text-left text-xs dark:divide-zinc-800">
+                  <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Theme / Role</th>
+                      <th className="px-3 py-2 font-medium">Exposure</th>
+                      <th className="px-3 py-2 font-medium">Evidence</th>
+                      <th className="px-3 py-2 font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    {pendingEdges.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-3 py-6 text-center text-zinc-500">
+                          No pending dependency edges to review.
+                        </td>
+                      </tr>
+                    ) : (
+                      pendingEdges.map((edge) => (
+                        <tr key={edge.id}>
+                          <td className="whitespace-nowrap px-3 py-2 font-medium">
+                            Theme #{edge.theme_id} · Role #{edge.role_id}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">{edge.exposure_type}</td>
+                          <td className="max-w-md px-3 py-2">
+                            <div className="truncate">{edge.evidence_quote}</div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                disabled={curatingId === edge.id}
+                                onClick={() => handleCurateEdge(edge.id, "verified")}
+                                className="rounded border border-emerald-300 px-2 py-1 text-[11px] text-emerald-700 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-300"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={curatingId === edge.id}
+                                onClick={() => handleCurateEdge(edge.id, "rejected")}
+                                className="rounded border border-rose-300 px-2 py-1 text-[11px] text-rose-700 disabled:opacity-50 dark:border-rose-800 dark:text-rose-300"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : tab === "telemetry" ? (
             <div className="space-y-8">
               <section>
                 <h2 className="mb-3 text-base font-semibold">

@@ -1,13 +1,19 @@
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from app.db import Base, make_engine, run_migrations
+from app.config import settings
+from app.db import Base, get_session, make_engine, run_migrations
 from app.entities import sync_instruments
 from app.filings import FilingRecord, store_filings
 from app.graph import run_dependency_discovery, seed_supply_chain_graph
+from app.main import app
 from app.models import DependencyEdge, Theme
 
 
@@ -17,7 +23,7 @@ def test_supply_chain_graph_migration(tmp_path: Path) -> None:
     run_migrations(db_url)
 
     tables = set(inspect(make_engine(db_url)).get_table_names())
-    assert {"themes", "value_chain_roles", "dependency_edges"}.issubset(tables)
+    assert {"themes", "value_chain_roles", "dependency_edges", "company_facts"}.issubset(tables)
 
 
 def test_seed_supply_chain_graph_idempotent() -> None:
@@ -80,3 +86,63 @@ def test_run_dependency_discovery_inserts_pending_review_edges() -> None:
         assert len(pending) == 1
         assert pending[0].evidence_url == "https://nse.test/dd1.pdf"
         assert "smart meters" in pending[0].evidence_quote.lower()
+
+
+def test_admin_graph_curation_queue(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "admin_token", "tok")
+    headers = {"X-Admin-Token": "tok"}
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with factory() as session:
+        sync_instruments(session)
+        store_filings(
+            session,
+            [
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="CUR-1",
+                    symbol_raw="SIEMENS",
+                    headline="SIEMENS wins smart meters order",
+                    category="order_win",
+                    filed_at=now,
+                )
+            ],
+        )
+        run_dependency_discovery(session, theme_slug="smart_meters")
+
+    def override() -> Iterator[Session]:
+        with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    client = TestClient(app)
+    try:
+        res = client.get(
+            "/api/admin/graph/edges?verification_status=pending_review", headers=headers
+        )
+        assert res.status_code == 200
+        assert len(res.json()) == 1
+        edge_id = res.json()[0]["id"]
+
+        approved = client.patch(
+            f"/api/admin/graph/edges/{edge_id}",
+            headers=headers,
+            json={"verification_status": "verified"},
+        )
+        assert approved.status_code == 200
+        assert approved.json()["verification_status"] == "verified"
+
+        assert (
+            client.get(
+                "/api/admin/graph/edges?verification_status=pending_review", headers=headers
+            ).json()
+            == []
+        )
+    finally:
+        app.dependency_overrides.clear()

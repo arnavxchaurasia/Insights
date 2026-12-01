@@ -457,3 +457,18 @@ class ResearchTask(Base):
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class CompanyFact(Base):
+    __tablename__ = "company_facts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(
+        ForeignKey("instruments.id", ondelete="CASCADE"), index=True
+    )
+    fact_type: Mapped[str] = mapped_column(String(40), index=True)
+    segment_or_unit: Mapped[str] = mapped_column(String(120), default="")
+    value_text: Mapped[str] = mapped_column(String(120))
+    as_of_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)

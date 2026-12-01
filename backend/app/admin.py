@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_session
-from .models import AgentRun, Article, LlmDeadLetter, Source, Subscription
+from .models import AgentRun, Article, DependencyEdge, LlmDeadLetter, Source, Subscription
 from .subscriptions import validate_subscription_candidate
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -314,3 +314,56 @@ def replay_dead_letter(dead_letter_id: int, session: SessionDep) -> LlmDeadLette
     session.commit()
     session.refresh(row)
     return row
+
+
+class GraphEdgeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    theme_id: int
+    role_id: int
+    instrument_id: int | None
+    exposure_type: str
+    evidence_url: str
+    evidence_quote: str
+    verification_status: str
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _ser_created_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+class GraphEdgePatchIn(BaseModel):
+    verification_status: Literal["verified", "rejected", "pending_review"]
+
+
+@router.get("/graph/edges", response_model=list[GraphEdgeOut])
+def list_graph_edges(
+    session: SessionDep,
+    verification_status: str | None = "pending_review",
+    limit: int = 50,
+) -> list[DependencyEdge]:
+    stmt = select(DependencyEdge)
+    if verification_status:
+        stmt = stmt.where(DependencyEdge.verification_status == verification_status)
+    stmt = stmt.order_by(DependencyEdge.created_at.desc(), DependencyEdge.id.desc()).limit(limit)
+    return list(session.scalars(stmt))
+
+
+@router.patch("/graph/edges/{edge_id}", response_model=GraphEdgeOut)
+def update_graph_edge(
+    edge_id: int,
+    payload: GraphEdgePatchIn,
+    session: SessionDep,
+) -> DependencyEdge:
+    edge = session.get(DependencyEdge, edge_id)
+    if edge is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dependency edge not found",
+        )
+    edge.verification_status = payload.verification_status
+    session.commit()
+    session.refresh(edge)
+    return edge
