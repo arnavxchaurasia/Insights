@@ -1,12 +1,21 @@
+import json
 import time
 from datetime import datetime
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import Base
-from app.ingest import clean_text, normalize_url, parse_published, store_entries, url_hash
-from app.models import Article, Source
+from app.ingest import (
+    clean_text,
+    normalize_url,
+    parse_published,
+    store_entries,
+    sync_subscriptions,
+    url_hash,
+)
+from app.models import Article, Source, Subscription
 
 
 def test_normalize_url_strips_tracking_fragment_and_trailing_slash():
@@ -56,3 +65,19 @@ def test_store_entries_deduplicates_within_and_across_batches():
         session.commit()
         assert store_entries(session, source, batch) == 0
         assert len(list(session.scalars(select(Article)))) == 2
+
+
+def test_feeds_json_includes_global_and_central_bank_categories():
+    feeds = json.loads(settings.feeds_file.read_text(encoding="utf-8"))
+    categories = {f["category"] for f in feeds}
+    assert {"news", "regulator", "central_bank", "global_market", "commodity"}.issubset(categories)
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        sync_subscriptions(session)
+        subs = list(session.scalars(select(Subscription).where(Subscription.kind == "rss")))
+        by_cat = {s.category: s for s in subs}
+        assert by_cat["central_bank"].role_tag == "regulator"
+        assert by_cat["global_market"].role_tag == "macro"
+        assert by_cat["commodity"].role_tag == "macro"

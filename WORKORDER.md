@@ -112,7 +112,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | **V3** | **X (Twitter) Stream & Global/Macro RSS Pack** | | | |
 | `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[!]` key | `V1.1` |
 | `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[ ]` | `V3.1, V1.4` |
-| `V3.3` | Global central-bank, market & commodity RSS seed pack (region/asset tagged) | — | `[ ]` | `V1.1` |
+| `V3.3` | Global central-bank, market & commodity RSS seed pack (region/asset tagged) | — | `[x]` | `V1.1` |
 | **V4** | **FII / DII Institutional Flows Vertical** *(Spec: `docs/workorders/WO-FII-DII-FLOWS.md`)* | `8.2` | | |
 | `V4.1` | `InstitutionalFlow` model + migration + `FlowsProvider` (`fake/seed/http_json/csv`) | `8.2` | `[x]` | `7.3` |
 | `V4.2` | Idempotent `upsert_flows` + CLI `python -m app.flows.sync` | `8.2` | `[x]` | `V4.1` |
@@ -246,7 +246,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Add `SocialPost` model (`social_posts`: `platform` `"x"`, `post_id` unique, `handle`, `role_tag`, `text`, `url`, `posted_at`, `fetched_at`, `cluster_id`). Wire `x_accounts.json` into `subscriptions` (`kind="x_account"`). Update `/admin` `+ Subscribe` to accept `@handle` + `role_tag` and validate format.
 - **Acceptance:** X handles show in `/admin` subscriptions; ingested posts deduplicate by `post_id`.
 
-### `[ ]` V3.3 — Global Central-Bank, Market & Commodity RSS Pack
+### `[x]` V3.3 — Global Central-Bank, Market & Commodity RSS Pack
 - **Files:** `backend/feeds.json`, `backend/app/models.py` (or `subscriptions.region` / `asset_class`), `backend/tests/test_ingest.py`
 - **Prompt:**
   > Expand `feeds.json` with permitted global & macro RSS feeds (US Fed press releases, ECB, BoJ, BIS, EIA energy, global financial feeds that return `200`, verified not `403`). Tag category (`global_market`, `central_bank`, `commodity`, `regulator`, `news`). Ensure `frontend/app/page.tsx` category pills include `Global` and `Central Banks` cleanly.
@@ -377,3 +377,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V2.1 (Security Master `instruments` & Entity Resolver):** PASS. 89 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`9af1edea50bd`) clean.
 - **2026-12-01 — Task V2.2 (`FilingsProvider` & `exchange_filings`):** PASS. 94 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`488c54ca3e0c`) clean.
 - **2026-12-01 — Task V2.3 (Filings Ingestion, Subscriptions & `/api/filings`):** PASS. 97 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
+- **2026-12-01 — Task V3.3 (Global Central-Bank & Macro RSS Pack):** PASS. 98 pytest pass; `ruff`, `mypy`, `eslint`, `next typegen`, `tsc` clean.

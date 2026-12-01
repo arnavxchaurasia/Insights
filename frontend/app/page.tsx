@@ -12,6 +12,9 @@ const CATEGORIES = [
   { key: "news", label: "News" },
   { key: "government", label: "Government" },
   { key: "regulator", label: "Regulators" },
+  { key: "central_bank", label: "Central Banks" },
+  { key: "global_market", label: "Global" },
+  { key: "commodity", label: "Commodities" },
 ];
 
 type Article = {
