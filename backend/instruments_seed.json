@@ -1,0 +1,342 @@
+[
+  {
+    "isin": "INE040A01034",
+    "nse_symbol": "HDFCBANK",
+    "bse_code": "500180",
+    "company_name": "HDFC Bank Limited",
+    "canonical_sector": "Banking",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["HDFC Bank", "HDFC"]
+  },
+  {
+    "isin": "INE090A01021",
+    "nse_symbol": "ICICIBANK",
+    "bse_code": "532174",
+    "company_name": "ICICI Bank Limited",
+    "canonical_sector": "Banking",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["ICICI Bank", "ICICI"]
+  },
+  {
+    "isin": "INE062A01020",
+    "nse_symbol": "SBIN",
+    "bse_code": "500112",
+    "company_name": "State Bank of India",
+    "canonical_sector": "Banking",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["SBI", "State Bank of India", "State Bank"]
+  },
+  {
+    "isin": "INE296A01024",
+    "nse_symbol": "BAJFINANCE",
+    "bse_code": null,
+    "company_name": "Bajaj Finance Limited",
+    "canonical_sector": "Financial Services",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Bajaj Finance"]
+  },
+  {
+    "isin": "INE009A01021",
+    "nse_symbol": "INFY",
+    "bse_code": "500209",
+    "company_name": "Infosys Limited",
+    "canonical_sector": "IT",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Infosys"]
+  },
+  {
+    "isin": "INE467B01029",
+    "nse_symbol": "TCS",
+    "bse_code": "532540",
+    "company_name": "Tata Consultancy Services Limited",
+    "canonical_sector": "IT",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["TCS", "Tata Consultancy Services"]
+  },
+  {
+    "isin": "INE860A01027",
+    "nse_symbol": "HCLTECH",
+    "bse_code": null,
+    "company_name": "HCL Technologies Limited",
+    "canonical_sector": "IT",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["HCL Tech", "HCL Technologies"]
+  },
+  {
+    "isin": "INE002A01018",
+    "nse_symbol": "RELIANCE",
+    "bse_code": "500325",
+    "company_name": "Reliance Industries Limited",
+    "canonical_sector": "Oil & Gas",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Reliance", "Reliance Industries", "RIL"]
+  },
+  {
+    "isin": "INE213A01029",
+    "nse_symbol": "ONGC",
+    "bse_code": null,
+    "company_name": "Oil and Natural Gas Corporation Limited",
+    "canonical_sector": "Oil & Gas",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["ONGC", "Oil & Natural Gas Corporation"]
+  },
+  {
+    "isin": "INE522F01014",
+    "nse_symbol": "COALINDIA",
+    "bse_code": null,
+    "company_name": "Coal India Limited",
+    "canonical_sector": "Energy",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Coal India", "CIL"]
+  },
+  {
+    "isin": "INE733E01010",
+    "nse_symbol": "NTPC",
+    "bse_code": "532555",
+    "company_name": "NTPC Limited",
+    "canonical_sector": "Power & Renewables",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["NTPC"]
+  },
+  {
+    "isin": "INE752E01010",
+    "nse_symbol": "POWERGRID",
+    "bse_code": null,
+    "company_name": "Power Grid Corporation of India Limited",
+    "canonical_sector": "Power & Renewables",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Power Grid", "PowerGrid", "PGCIL"]
+  },
+  {
+    "isin": "INE245A01021",
+    "nse_symbol": "TATAPOWER",
+    "bse_code": null,
+    "company_name": "Tata Power Company Limited",
+    "canonical_sector": "Power & Renewables",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Tata Power"]
+  },
+  {
+    "isin": "INE155A01022",
+    "nse_symbol": "TATAMOTORS",
+    "bse_code": "500570",
+    "company_name": "Tata Motors Limited",
+    "canonical_sector": "Auto",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Tata Motors"]
+  },
+  {
+    "isin": "INE585B01010",
+    "nse_symbol": "MARUTI",
+    "bse_code": null,
+    "company_name": "Maruti Suzuki India Limited",
+    "canonical_sector": "Auto",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Maruti Suzuki", "Maruti"]
+  },
+  {
+    "isin": "INE101A01026",
+    "nse_symbol": "M&M",
+    "bse_code": null,
+    "company_name": "Mahindra & Mahindra Limited",
+    "canonical_sector": "Auto",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Mahindra & Mahindra", "Mahindra and Mahindra", "M&M"]
+  },
+  {
+    "isin": "INE081A01020",
+    "nse_symbol": "TATASTEEL",
+    "bse_code": "500470",
+    "company_name": "Tata Steel Limited",
+    "canonical_sector": "Metals",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Tata Steel"]
+  },
+  {
+    "isin": "INE038A01020",
+    "nse_symbol": "HINDALCO",
+    "bse_code": null,
+    "company_name": "Hindalco Industries Limited",
+    "canonical_sector": "Metals",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Hindalco"]
+  },
+  {
+    "isin": "INE018A01030",
+    "nse_symbol": "LT",
+    "bse_code": "500510",
+    "company_name": "Larsen & Toubro Limited",
+    "canonical_sector": "Infrastructure",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Larsen & Toubro", "L&T"]
+  },
+  {
+    "isin": "INE481G01011",
+    "nse_symbol": "ULTRACEMCO",
+    "bse_code": "532538",
+    "company_name": "UltraTech Cement Limited",
+    "canonical_sector": "Cement",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["UltraTech Cement", "UltraTech"]
+  },
+  {
+    "isin": "INE003A01024",
+    "nse_symbol": "SIEMENS",
+    "bse_code": "500550",
+    "company_name": "Siemens Limited",
+    "canonical_sector": "Capital Goods",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Siemens"]
+  },
+  {
+    "isin": "INE263A01024",
+    "nse_symbol": "BEL",
+    "bse_code": "500049",
+    "company_name": "Bharat Electronics Limited",
+    "canonical_sector": "Defence",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Bharat Electronics"]
+  },
+  {
+    "isin": "INE066F01020",
+    "nse_symbol": "HAL",
+    "bse_code": "541154",
+    "company_name": "Hindustan Aeronautics Limited",
+    "canonical_sector": "Defence",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Hindustan Aeronautics"]
+  },
+  {
+    "isin": "INE044A01036",
+    "nse_symbol": "SUNPHARMA",
+    "bse_code": "524715",
+    "company_name": "Sun Pharmaceutical Industries Limited",
+    "canonical_sector": "Pharma & Healthcare",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Sun Pharma", "Sun Pharmaceutical"]
+  },
+  {
+    "isin": "INE154A01025",
+    "nse_symbol": "ITC",
+    "bse_code": "500875",
+    "company_name": "ITC Limited",
+    "canonical_sector": "FMCG",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["ITC"]
+  },
+  {
+    "isin": "INE030A01027",
+    "nse_symbol": "HINDUNILVR",
+    "bse_code": "500696",
+    "company_name": "Hindustan Unilever Limited",
+    "canonical_sector": "FMCG",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Hindustan Unilever", "HUL"]
+  },
+  {
+    "isin": "INE318A01026",
+    "nse_symbol": "PIDILITIND",
+    "bse_code": null,
+    "company_name": "Pidilite Industries Limited",
+    "canonical_sector": "Chemicals",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Pidilite"]
+  },
+  {
+    "isin": "INE119A01028",
+    "nse_symbol": "BALRAMCHIN",
+    "bse_code": "500038",
+    "company_name": "Balrampur Chini Mills Limited",
+    "canonical_sector": "Sugar & Ethanol",
+    "mcap_tier": "small",
+    "mcap_cr": null,
+    "aliases": ["Balrampur Chini", "BCML"]
+  },
+  {
+    "isin": "INE397D01024",
+    "nse_symbol": "BHARTIARTL",
+    "bse_code": "532454",
+    "company_name": "Bharti Airtel Limited",
+    "canonical_sector": "Telecom",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["Bharti Airtel", "Airtel"]
+  },
+  {
+    "isin": "INE271C01023",
+    "nse_symbol": "DLF",
+    "bse_code": "532868",
+    "company_name": "DLF Limited",
+    "canonical_sector": "Real Estate",
+    "mcap_tier": "large",
+    "mcap_cr": null,
+    "aliases": ["DLF"]
+  },
+  {
+    "isin": "INE111A01025",
+    "nse_symbol": "CONCOR",
+    "bse_code": null,
+    "company_name": "Container Corporation of India Limited",
+    "canonical_sector": "Logistics",
+    "mcap_tier": "mid",
+    "mcap_cr": null,
+    "aliases": ["Container Corporation", "CONCOR"]
+  },
+  {
+    "isin": "INE761H01022",
+    "nse_symbol": "PAGEIND",
+    "bse_code": null,
+    "company_name": "Page Industries Limited",
+    "canonical_sector": "Textiles",
+    "mcap_tier": "mid",
+    "mcap_cr": null,
+    "aliases": ["Page Industries"]
+  },
+  {
+    "isin": "INE935N01020",
+    "nse_symbol": "DIXON",
+    "bse_code": null,
+    "company_name": "Dixon Technologies (India) Limited",
+    "canonical_sector": "Electronics & EMS",
+    "mcap_tier": "mid",
+    "mcap_cr": null,
+    "aliases": ["Dixon Technologies", "Dixon"]
+  },
+  {
+    "isin": "INE918Z01012",
+    "nse_symbol": "KAYNES",
+    "bse_code": null,
+    "company_name": "Kaynes Technology India Limited",
+    "canonical_sector": "Electronics & EMS",
+    "mcap_tier": "small",
+    "mcap_cr": null,
+    "aliases": ["Kaynes Technology", "Kaynes"]
+  }
+]

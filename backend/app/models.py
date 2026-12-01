@@ -164,3 +164,29 @@ class InstitutionalFlow(Base):
     source_url: Mapped[str] = mapped_column(String(500), default="")
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False)
     fetched_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Instrument(Base):
+    __tablename__ = "instruments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    isin: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    nse_symbol: Mapped[str | None] = mapped_column(
+        String(30), unique=True, index=True, nullable=True
+    )
+    bse_code: Mapped[str | None] = mapped_column(String(20), unique=True, index=True, nullable=True)
+    company_name: Mapped[str] = mapped_column(String(200), index=True)
+    canonical_sector: Mapped[str | None] = mapped_column(String(80), index=True, nullable=True)
+    mcap_tier: Mapped[str] = mapped_column(String(20), default="unknown")
+    mcap_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    aliases_json: Mapped[str] = mapped_column(Text, default="[]")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+    @property
+    def aliases(self) -> list[str]:
+        try:
+            val = json.loads(self.aliases_json)
+            return [str(x) for x in val] if isinstance(val, list) else []
+        except Exception:
+            return []
