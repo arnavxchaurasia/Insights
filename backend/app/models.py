@@ -342,3 +342,22 @@ class PolicySignal(Base):
     evidence: Mapped[str] = mapped_column(Text)
     confidence: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class CreditTradeSignal(Base):
+    __tablename__ = "credit_trade_signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int | None] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    signal_type: Mapped[str] = mapped_column(String(40), index=True)
+    agency_or_authority: Mapped[str] = mapped_column(String(60), default="")
+    entity_or_sector: Mapped[str] = mapped_column(String(150), default="")
+    direction: Mapped[str] = mapped_column(String(20), default="mixed")
+    evidence: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
