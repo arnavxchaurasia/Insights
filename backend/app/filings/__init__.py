@@ -1,3 +1,4 @@
+from .ingest import store_filings, sync_filings
 from .provider import (
     FILING_CATEGORIES,
     BseRssFilingsProvider,
@@ -18,4 +19,6 @@ __all__ = [
     "JsonFilingsProvider",
     "classify_filing_category",
     "get_filings_provider",
+    "store_filings",
+    "sync_filings",
 ]

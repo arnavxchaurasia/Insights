@@ -11,19 +11,34 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from .admin import router as admin_router
 from .config import settings
 from .db import SessionLocal, get_session, run_migrations
+from .entities import sync_instruments
+from .filings import sync_filings
 from .flows import FlowsResponse, build_flows_response, sync_flows
 from .ingest import run_ingest, sync_sources
-from .models import Article, ArticleImpact, ArticleTag, InstitutionalFlow, Source
+from .models import (
+    Article,
+    ArticleImpact,
+    ArticleTag,
+    ExchangeFiling,
+    InstitutionalFlow,
+    Instrument,
+    Source,
+)
 from .taxonomy import normalize_sector
 
 log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+
+
+def _run_filings_sync() -> None:
+    with SessionLocal() as session:
+        sync_filings(session)
 
 
 @asynccontextmanager
@@ -31,6 +46,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     run_migrations()
     with SessionLocal() as session:
         sync_sources(session)
+        try:
+            sync_instruments(session)
+        except Exception as exc:
+            log.warning("Startup instruments sync failed: %s", exc)
         if settings.flows_sync_on_startup:
             try:
                 sync_flows(session)
@@ -47,6 +66,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             max_instances=1,
             coalesce=True,
         )
+        if settings.filings_provider != "fake":
+            scheduler.add_job(
+                _run_filings_sync,
+                "interval",
+                minutes=settings.ingest_interval_minutes,
+                next_run_time=datetime.now(UTC),
+                max_instances=1,
+                coalesce=True,
+            )
         scheduler.start()
     yield
     if scheduler:
@@ -284,6 +312,62 @@ def get_flows(
         )
     )
     return build_flows_response(list(rows), segment=clean_segment)
+
+
+class FilingInstrumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    nse_symbol: str | None
+    bse_code: str | None
+    company_name: str
+    mcap_tier: str
+
+
+class FilingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    exchange: str
+    external_id: str
+    symbol_raw: str
+    company_raw: str
+    headline: str
+    category: str
+    attachment_url: str
+    filed_at: datetime
+    instrument: FilingInstrumentOut | None = None
+
+    @field_serializer("filed_at")
+    def _ser_filed_at(self, value: datetime) -> str | None:
+        return _iso_utc(value)
+
+
+@app.get("/api/filings", response_model=list[FilingOut])
+def list_filings(
+    session: SessionDep,
+    category: Annotated[str | None, Query(max_length=40)] = None,
+    symbol: Annotated[str | None, Query(max_length=50)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[ExchangeFiling]:
+    stmt = select(ExchangeFiling).options(joinedload(ExchangeFiling.instrument))
+    if category and category.strip():
+        stmt = stmt.where(ExchangeFiling.category == category.strip().lower())
+    if symbol and symbol.strip():
+        clean_sym = symbol.strip().upper()
+        stmt = stmt.outerjoin(ExchangeFiling.instrument).where(
+            or_(
+                func.upper(ExchangeFiling.symbol_raw) == clean_sym,
+                func.upper(Instrument.nse_symbol) == clean_sym,
+                func.upper(Instrument.bse_code) == clean_sym,
+            )
+        )
+    stmt = (
+        stmt.order_by(ExchangeFiling.filed_at.desc(), ExchangeFiling.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(session.scalars(stmt))
 
 
 def _to_notification(article: Article) -> dict:

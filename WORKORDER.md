@@ -108,7 +108,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | **V2** | **Security Master & Primary Exchange Filings** | | | |
 | `V2.1` | Security Master (`instruments` table: ISIN/NSE/BSE/mcap tier) + `resolve_company()` | — | `[x]` | `V0.2` |
 | `V2.2` | `FilingsProvider` (`FakeFilingsProvider`, BSE/NSE permitted feed parser) + `exchange_filings` | — | `[x]` | `V2.1` |
-| `V2.3` | Wire filings into `subscriptions` + ingestion scheduler + Admin view | — | `[ ]` | `V1.1, V2.2` |
+| `V2.3` | Wire filings into `subscriptions` + ingestion scheduler + Admin view | — | `[x]` | `V1.1, V2.2` |
 | **V3** | **X (Twitter) Stream & Global/Macro RSS Pack** | | | |
 | `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[!]` key | `V1.1` |
 | `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[ ]` | `V3.1, V1.4` |
@@ -224,7 +224,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
   > Create `ExchangeFiling` model (`exchange_filings`: `exchange` `BSE|NSE`, `external_id` unique, `instrument_id` FK nullable, `symbol_raw`, `headline`, `category` e.g. `order_win | capex | dividend | board_meeting | regulatory | other`, `attachment_url`, `filed_at`, `fetched_at`). Implement `FilingsProvider` ABC + `FakeFilingsProvider` + `BseRssFilingsProvider` / `JsonFilingsProvider` (strictly official/permitted endpoints, zero bot-spoofing). Link `instrument_id` via `resolve_company()`.
 - **Acceptance:** Filings deduplicate by `external_id`, resolve to Security Master when listed, and pass offline fixture tests.
 
-### `[ ]` V2.3 — Wire Filings into Subscriptions & Scheduler
+### `[x]` V2.3 — Wire Filings into Subscriptions & Scheduler
 - **Files:** `backend/app/filings/ingest.py`, `backend/app/ingest.py`, `backend/app/main.py`, `backend/tests/test_filings.py`
 - **Prompt:**
   > Add `sync_filings()` callable from scheduler/CLI (`python -m app.filings.sync`) and expose `GET /api/filings?category=&symbol=&limit=30`. Seed official exchange filing entries into `subscriptions` (`kind="bse_filings"`). Display filing health in `/admin`.
@@ -376,3 +376,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V4.4 (`/flows` UI & Feed Link):** PASS. `eslint`, `next typegen`, `tsc --noEmit` + 84 pytest clean.
 - **2026-12-01 — Task V2.1 (Security Master `instruments` & Entity Resolver):** PASS. 89 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`9af1edea50bd`) clean.
 - **2026-12-01 — Task V2.2 (`FilingsProvider` & `exchange_filings`):** PASS. 94 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`488c54ca3e0c`) clean.
+- **2026-12-01 — Task V2.3 (Filings Ingestion, Subscriptions & `/api/filings`):** PASS. 97 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.

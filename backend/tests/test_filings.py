@@ -1,14 +1,18 @@
-from datetime import UTC, datetime
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import create_engine, inspect
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.config import Settings, settings
-from app.db import Base, make_engine, run_migrations
+from app.db import Base, get_session, make_engine, run_migrations
+from app.entities import sync_instruments
 from app.filings import (
     BseRssFilingsProvider,
     FakeFilingsProvider,
@@ -16,8 +20,13 @@ from app.filings import (
     JsonFilingsProvider,
     classify_filing_category,
     get_filings_provider,
+    store_filings,
+    sync_filings,
 )
-from app.models import ExchangeFiling
+from app.ingest import sync_subscriptions
+from app.main import app
+from app.models import ExchangeFiling, Subscription
+from app.subscriptions import validate_subscription_candidate
 
 
 def test_classify_filing_category() -> None:
@@ -158,3 +167,138 @@ def test_exchange_filings_migration_and_uniqueness(tmp_path: Path) -> None:
         with pytest.raises(IntegrityError):
             session.commit()
         session.rollback()
+
+
+def test_store_filings_dedups_and_links_instruments() -> None:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with Session(engine) as session:
+        sync_instruments(session)
+        records = [
+            FilingRecord(
+                exchange="NSE",
+                external_id="EXT-101",
+                symbol_raw="BALRAMCHIN",
+                company_raw="",
+                headline="Ethanol capacity expansion commissioned",
+                category="capex",
+                filed_at=now,
+            ),
+            FilingRecord(
+                exchange="BSE",
+                external_id="EXT-102",
+                symbol_raw="",
+                company_raw="Bharat Electronics Limited",
+                headline="BEL wins Rs 1,500 cr defence order",
+                category="order_win",
+                filed_at=now - timedelta(hours=1),
+            ),
+            FilingRecord(
+                exchange="BSE",
+                external_id="EXT-103",
+                symbol_raw="UNLISTED",
+                company_raw="Unknown Private Co",
+                headline="Board meeting intimation",
+                category="board_meeting",
+                filed_at=now - timedelta(hours=2),
+            ),
+        ]
+        assert store_filings(session, records) == 3
+        # Re-inserting same external_ids is a no-op
+        assert store_filings(session, records) == 0
+        assert sync_filings(session, provider=FakeFilingsProvider(records)) == 0
+
+        by_id = {f.external_id: f for f in session.scalars(select(ExchangeFiling))}
+        assert by_id["EXT-101"].instrument is not None
+        assert by_id["EXT-101"].instrument.nse_symbol == "BALRAMCHIN"
+        assert by_id["EXT-102"].instrument is not None
+        assert by_id["EXT-102"].instrument.nse_symbol == "BEL"
+        assert by_id["EXT-103"].instrument_id is None
+
+
+def test_api_list_filings_filters_and_instrument_payload() -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    with factory() as session:
+        sync_instruments(session)
+        store_filings(
+            session,
+            [
+                FilingRecord(
+                    exchange="NSE",
+                    external_id="F-1",
+                    symbol_raw="BALRAMCHIN",
+                    headline="Capex commissioning update",
+                    category="capex",
+                    filed_at=now,
+                ),
+                FilingRecord(
+                    exchange="BSE",
+                    external_id="F-2",
+                    company_raw="Bharat Electronics Limited",
+                    headline="Defence order win",
+                    category="order_win",
+                    filed_at=now - timedelta(minutes=10),
+                ),
+            ],
+        )
+
+    def override() -> Iterator[Session]:
+        with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    client = TestClient(app)
+    try:
+        all_res = client.get("/api/filings")
+        assert all_res.status_code == 200
+        assert [r["external_id"] for r in all_res.json()] == ["F-1", "F-2"]
+
+        cat_res = client.get("/api/filings?category=order_win")
+        assert cat_res.status_code == 200
+        assert len(cat_res.json()) == 1
+        assert cat_res.json()[0]["instrument"]["nse_symbol"] == "BEL"
+
+        sym_res = client.get("/api/filings?symbol=balramchin")
+        assert sym_res.status_code == 200
+        assert len(sym_res.json()) == 1
+        assert sym_res.json()[0]["external_id"] == "F-1"
+        assert sym_res.json()[0]["instrument"]["mcap_tier"] == "small"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_bse_filings_subscription_seed_and_validator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feeds_path = tmp_path / "feeds.json"
+    feeds_path.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(settings, "feeds_file", feeds_path)
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        sync_subscriptions(session)
+        bse_sub = session.scalar(select(Subscription).where(Subscription.kind == "bse_filings"))
+        assert bse_sub is not None
+        assert bse_sub.name == "BSE Corporate Announcements"
+        assert bse_sub.role_tag == "exchange"
+        assert bse_sub.enabled is False
+
+    rss_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>BSE</title>
+<item><title>Notice 1</title><link>https://bse.test/1</link></item>
+</channel></rss>"""
+    with httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=rss_xml))
+    ) as client:
+        res = validate_subscription_candidate("bse_filings", "https://bse.test/rss", client=client)
+        assert res["ok"] is True
+        assert res["sample_titles"] == ["Notice 1"]

@@ -168,7 +168,10 @@ def test_sync_subscriptions_seeds_and_preserves_admin(
         sync_subscriptions(session)
         sync_subscriptions(session)  # idempotent on repeat
 
-        subs = {s.identifier: s for s in session.scalars(select(Subscription))}
+        subs = {
+            s.identifier: s
+            for s in session.scalars(select(Subscription).where(Subscription.kind == "rss"))
+        }
         assert len(subs) == 5
 
         et = subs["https://et.test/rss"]
@@ -214,7 +217,7 @@ def test_sync_sources_seeds_subscriptions_and_api_sources_works(
 
     with session_factory() as session:
         sync_sources(session)
-        subs = list(session.scalars(select(Subscription)))
+        subs = list(session.scalars(select(Subscription).where(Subscription.kind == "rss")))
         assert len(subs) == 1
         assert subs[0].identifier == "https://mint.test/rss"
 

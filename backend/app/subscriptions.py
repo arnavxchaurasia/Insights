@@ -161,7 +161,7 @@ def validate_subscription_candidate(
             "sample_titles": [],
             "error": f"Unsupported subscription kind: {kind}",
         }
-    if clean_kind == "rss":
+    if clean_kind in {"rss", "bse_filings", "nse_filings"}:
         return _validate_rss(clean_identifier, client)
     return {
         "ok": False,

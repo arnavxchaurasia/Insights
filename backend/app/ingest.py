@@ -277,6 +277,26 @@ def sync_subscriptions(session: Session, *, commit: bool = True) -> None:
     for identifier, sub in by_identifier.items():
         if sub.added_by == "seed" and identifier not in listed:
             sub.enabled = False
+
+    bse_existing = session.scalar(
+        select(Subscription).where(
+            Subscription.kind == "bse_filings",
+            Subscription.identifier == settings.filings_bse_rss_url,
+        )
+    )
+    if bse_existing is None:
+        session.add(
+            Subscription(
+                kind="bse_filings",
+                name="BSE Corporate Announcements",
+                identifier=settings.filings_bse_rss_url,
+                category="regulator",
+                role_tag="exchange",
+                enabled=False,
+                added_by="seed",
+                created_at=now,
+            )
+        )
     if commit:
         session.commit()
 
