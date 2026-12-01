@@ -3,13 +3,16 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 
+from app.config import settings
 from app.db import SessionLocal, engine
 from app.main import app
 from app.models import Base, Finding
 
 
-def test_bell_config_and_findings_first_notifications() -> None:
+def test_bell_config_and_findings_first_notifications(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "admin_token", "test-admin")
     Base.metadata.create_all(bind=engine)
     now = datetime.now(UTC).replace(tzinfo=None)
     with SessionLocal() as session:
@@ -33,11 +36,14 @@ def test_bell_config_and_findings_first_notifications() -> None:
         session.commit()
 
     client = TestClient(app)
-    res = client.get("/api/admin/bell-config")
+    hdrs = {"X-Admin-Token": "test-admin"}
+    res = client.get("/api/admin/bell-config", headers=hdrs)
     assert res.status_code == 200
     assert "min_significance" in res.json()
 
-    upd = client.post("/api/admin/bell-config?min_significance=0.7&cooldown_seconds=120")
+    upd = client.post(
+        "/api/admin/bell-config?min_significance=0.7&cooldown_seconds=120", headers=hdrs
+    )
     assert upd.status_code == 200
     assert upd.json()["min_significance"] == 0.7
     assert upd.json()["cooldown_seconds"] == 120

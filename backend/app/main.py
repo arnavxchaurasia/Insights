@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from .admin import require_admin
 from .admin import router as admin_router
 from .calendar import load_seasonality, sync_economic_calendar
 from .config import settings
@@ -772,13 +773,13 @@ def _fetch_finding_notifications(
     ]
 
 
-@app.get("/api/admin/bell-config")
+@app.get("/api/admin/bell-config", dependencies=[Depends(require_admin)])
 def get_bell_config() -> dict[str, Any]:
     """Return current Smart SSE Bell threshold and cooldown settings."""
     return dict(_BELL_CONFIG)
 
 
-@app.post("/api/admin/bell-config")
+@app.post("/api/admin/bell-config", dependencies=[Depends(require_admin)])
 def update_bell_config(
     min_significance: float = Query(default=0.6, ge=0.0, le=1.0),
     cooldown_seconds: int = Query(default=300, ge=0, le=86400),
@@ -887,7 +888,7 @@ def get_findings(
         }
 
 
-@app.post("/api/findings/synthesize")
+@app.post("/api/findings/synthesize", dependencies=[Depends(require_admin)])
 def run_findings_synthesis(
     days: int = Query(default=30, ge=1, le=365),
     min_significance: float = Query(default=0.55, ge=0.0, le=1.0),
@@ -912,7 +913,7 @@ def get_findings_velocity(
         return {"count": len(items), "items": items}
 
 
-@app.get("/api/admin/calibration")
+@app.get("/api/admin/calibration", dependencies=[Depends(require_admin)])
 def get_admin_calibration() -> dict[str, Any]:
     """Return FDE calibration summary (T+5/20/60 hit rate and avg alpha)."""
     from app.ai.calibration import calibration_summary
@@ -921,7 +922,7 @@ def get_admin_calibration() -> dict[str, Any]:
         return calibration_summary(session)
 
 
-@app.post("/api/admin/calibration/outcomes")
+@app.post("/api/admin/calibration/outcomes", dependencies=[Depends(require_admin)])
 def post_calibration_outcome(
     finding_id: int = Query(..., ge=1),
     horizon_days: int = Query(..., ge=1, le=365),
