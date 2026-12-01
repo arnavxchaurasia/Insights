@@ -135,7 +135,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | **V8** | **Layer 2 Durable Research Engine, Dependency Graph & Memory Retention** | | | |
 | `V8.1` | Supply-Chain Knowledge Graph (`themes`, `value_chain_roles`, `dependency_edges` + seeds) | — | `[x]` | `V2.1` |
 | `V8.2` | Durable `ResearchJob` & `ResearchTask` DAG runner (checkpointed, crash-resumable) | — | `[x]` | `V8.1` |
-| `V8.3` | Grounded Dependency Discovery workflow (filings + Security Master → `pending_review`) | — | `[ ]` | `V8.2, V2.2, V7.1` |
+| `V8.3` | Grounded Dependency Discovery workflow (filings + Security Master → `pending_review`) | — | `[x]` | `V8.2, V2.2, V7.1` |
 | `V8.4` | Corporate Fact Store (segment revenue/capacity) + Admin Graph Curation Queue | — | `[ ]` | `V8.3, V1.4` |
 | `V8.5` | Stateful Memory Retention & TTL Compaction worker + Admin DB footprint view | — | `[ ]` | `V8.2, V1.4` |
 | **V9** | **Layer 3 Main Synthesis Engine, Cross-Impact & Smart Bell** | `14.2–14.5` | | |
@@ -388,3 +388,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V7.4 (Agent Telemetry & LLM Dead-Letter Queue):** PASS. 117 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`abbda7a7bead`), `eslint`, `next typegen`, `tsc` clean.
 - **2026-12-01 — Task V8.1 (Supply-Chain Knowledge Graph):** PASS. 119 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`396227dc3d4f`) clean.
 - **2026-12-01 — Task V8.2 (Durable `ResearchJob` & `ResearchTask` DAG Runner):** PASS. 121 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`4f893a729987`) clean.
+- **2026-12-01 — Task V8.3 (Grounded Dependency Discovery Workflow):** PASS. 122 pytest pass; `ruff`, `mypy` clean.

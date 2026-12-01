@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -5,7 +6,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .entities import resolve_company
-from .models import DependencyEdge, Instrument, Theme, ValueChainRole
+from .models import (
+    Article,
+    DependencyEdge,
+    ExchangeFiling,
+    Instrument,
+    ResearchJob,
+    ResearchTask,
+    Theme,
+    ValueChainRole,
+)
+from .research_dag import create_research_job, run_research_job
 
 SEED_THEMES: list[dict[str, Any]] = [
     {
@@ -162,3 +173,152 @@ def seed_supply_chain_graph(session: Session) -> tuple[int, int]:
 
     session.commit()
     return (themes_added, edges_added)
+
+
+def run_dependency_discovery(
+    session: Session,
+    *,
+    theme_slug: str,
+    theme_name: str = "",
+) -> ResearchJob:
+    """Run grounded 4-step dependency discovery for a theme, inserting pending_review edges."""
+    clean_slug = theme_slug.strip().lower().replace(" ", "_")
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    theme = session.scalar(select(Theme).where(Theme.slug == clean_slug))
+    if theme is None:
+        theme = Theme(
+            slug=clean_slug,
+            name=theme_name or clean_slug.replace("_", " ").title(),
+            description="",
+            created_at=now,
+        )
+        session.add(theme)
+        session.commit()
+
+    def _get_checkpoint(job_id: int, step_name: str) -> dict[str, Any]:
+        task = session.scalar(
+            select(ResearchTask).where(
+                ResearchTask.job_id == job_id, ResearchTask.step_name == step_name
+            )
+        )
+        if task is None:
+            return {}
+        val = json.loads(task.checkpoint_json or "{}")
+        return val if isinstance(val, dict) else {}
+
+    def t1_decompose_roles(sess: Session, job: ResearchJob, task: ResearchTask) -> dict[str, Any]:
+        t = sess.scalar(select(Theme).where(Theme.slug == clean_slug))
+        assert t is not None
+        role = sess.scalar(
+            select(ValueChainRole).where(
+                ValueChainRole.theme_id == t.id,
+                ValueChainRole.role_name == "Theme Beneficiary",
+            )
+        )
+        if role is None:
+            role = ValueChainRole(theme_id=t.id, role_name="Theme Beneficiary", description="")
+            sess.add(role)
+            sess.flush()
+        return {"theme_id": t.id, "role_id": role.id}
+
+    def t2_query_local_sources(
+        sess: Session, job: ResearchJob, task: ResearchTask
+    ) -> dict[str, Any]:
+        term = clean_slug.replace("_", " ")
+        candidates: list[dict[str, str]] = []
+        for filing in sess.scalars(select(ExchangeFiling)):
+            if term in filing.headline.lower():
+                candidates.append(
+                    {
+                        "query": filing.symbol_raw or filing.company_raw,
+                        "evidence_url": filing.attachment_url,
+                        "evidence_quote": filing.headline,
+                    }
+                )
+        for art in sess.scalars(select(Article)):
+            if term in art.title.lower():
+                candidates.append(
+                    {
+                        "query": art.title,
+                        "evidence_url": art.url,
+                        "evidence_quote": art.title,
+                    }
+                )
+        return {"candidates": candidates}
+
+    def t3_verify_listings(sess: Session, job: ResearchJob, task: ResearchTask) -> dict[str, Any]:
+        prev = _get_checkpoint(job.id, "T2_query_local_sources")
+        instruments = list(sess.scalars(select(Instrument).where(Instrument.active)))
+        verified: list[dict[str, Any]] = []
+        for cand in prev.get("candidates", []):
+            query = str(cand.get("query") or "").strip()
+            quote = str(cand.get("evidence_quote") or "").strip()
+            if not query or not quote:
+                continue
+            inst = resolve_company(query, instruments)
+            if inst is not None:
+                verified.append(
+                    {
+                        "instrument_id": inst.id,
+                        "evidence_url": str(cand.get("evidence_url") or ""),
+                        "evidence_quote": quote,
+                    }
+                )
+        return {"verified": verified}
+
+    def t4_insert_pending_edges(
+        sess: Session, job: ResearchJob, task: ResearchTask
+    ) -> dict[str, Any]:
+        t1 = _get_checkpoint(job.id, "T1_decompose_roles")
+        t3 = _get_checkpoint(job.id, "T3_verify_listings")
+        theme_id = int(t1["theme_id"])
+        role_id = int(t1["role_id"])
+        inserted = 0
+        for item in t3.get("verified", []):
+            inst_id = int(item["instrument_id"])
+            exists = sess.scalar(
+                select(DependencyEdge).where(
+                    DependencyEdge.theme_id == theme_id,
+                    DependencyEdge.role_id == role_id,
+                    DependencyEdge.instrument_id == inst_id,
+                )
+            )
+            if exists is not None:
+                continue
+            sess.add(
+                DependencyEdge(
+                    theme_id=theme_id,
+                    role_id=role_id,
+                    instrument_id=inst_id,
+                    exposure_type="direct",
+                    evidence_url=str(item.get("evidence_url") or "")[:1000],
+                    evidence_quote=str(item.get("evidence_quote") or ""),
+                    verification_status="pending_review",
+                    created_at=datetime.now(UTC).replace(tzinfo=None),
+                )
+            )
+            inserted += 1
+        return {"inserted": inserted}
+
+    job = create_research_job(
+        session,
+        job_type="dependency_discovery",
+        theme_slug=clean_slug,
+        step_names=[
+            "T1_decompose_roles",
+            "T2_query_local_sources",
+            "T3_verify_listings",
+            "T4_insert_pending_edges",
+        ],
+    )
+    return run_research_job(
+        session,
+        job.id,
+        {
+            "T1_decompose_roles": t1_decompose_roles,
+            "T2_query_local_sources": t2_query_local_sources,
+            "T3_verify_listings": t3_verify_listings,
+            "T4_insert_pending_edges": t4_insert_pending_edges,
+        },
+    )
