@@ -124,7 +124,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V5.3` | Deterministic Macro Regime Engine (`VIX_SPIKE`, `CRUDE_SURGE`, `DXY_BREAKOUT`) + `/macro` | — | `[ ]` | `V5.1, V5.2` |
 | `V5.4` | Economic Calendar (`/calendar`, RBI/CPI/GDP/IIP seed) + Seasonality Month Grid | `8.1, 8.4` | `[x]` | `V0.2` |
 | **V6** | **Corporate Actions, Dividends & Insider Footprint** | | | |
-| `V6.1` | `CorporateAction` model + dividend/buyback/bonus/split/demerger extractor | `Dec A` | `[ ]` | `V2.2` |
+| `V6.1` | `CorporateAction` model + dividend/buyback/bonus/split/demerger extractor | `Dec A` | `[x]` | `V2.2` |
 | `V6.2` | Order-book & Capex Commissioning tracker (`order_value / market_cap` materiality) | — | `[ ]` | `V2.1, V2.2` |
 | `V6.3` | Promoter buying, pledge changes, SAST & Bulk/Block deal tracker + `/actions` UI | — | `[ ]` | `V2.2, V6.1` |
 | **V7** | **Layer 1 Specialized News & Social Agents** | | | |
@@ -283,7 +283,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 ## 11. Vertical V6 — Corporate Actions, Dividends & Insider Footprint
 
-- `[ ]` **V6.1 — Dividends & Corporate Actions (`legacy Decision A`):** Add `CorporateAction` model (`instrument_id`, `action_type`: `dividend | buyback | bonus | split | demerger | rights`, `amount_or_ratio`, `ex_date`, `record_date`, `source_url`) populated from `exchange_filings` (`V2.2`). Expose `GET /api/actions`.
+- `[x]` **V6.1 — Dividends & Corporate Actions (`legacy Decision A`):** Add `CorporateAction` model (`instrument_id`, `action_type`: `dividend | buyback | bonus | split | demerger | rights`, `amount_or_ratio`, `ex_date`, `record_date`, `source_url`) populated from `exchange_filings` (`V2.2`). Expose `GET /api/actions`.
 - `[ ]` **V6.2 — Order-Book & Capex Commissioning Materiality:** Extract `order_value_cr` / `capex_cr` from order-win & plant-commissioning filings; compute `materiality_pct = order_value_cr / mcap_cr * 100` against `Instrument.mcap_cr` (`V2.1`) and flag `>= 10%` as `material_order`.
 - `[ ]` **V6.3 — Insider / Promoter & Bulk Deal Footprint + `/actions` UI:** Track promoter open-market buys/sells, pledge changes, SAST, and bulk/block disclosures into `insider_activity` + build `/actions` UI page with filter by action type and materiality.
 
@@ -379,3 +379,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V2.3 (Filings Ingestion, Subscriptions & `/api/filings`):** PASS. 97 pytest pass; `ruff`, `mypy`, `alembic upgrade head` clean.
 - **2026-12-01 — Task V3.3 (Global Central-Bank & Macro RSS Pack):** PASS. 98 pytest pass; `ruff`, `mypy`, `eslint`, `next typegen`, `tsc` clean.
 - **2026-12-01 — Task V5.4 (Economic Calendar & Seasonality Grid):** PASS. 101 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`0138f5a52533`), `eslint`, `next typegen`, `tsc` clean.
+- **2026-12-01 — Task V6.1 (Corporate Actions & `/api/actions`):** PASS. 104 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`6c4081f4fd84`) clean.
