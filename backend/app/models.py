@@ -428,3 +428,32 @@ class DependencyEdge(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
     instrument: Mapped[Instrument | None] = relationship()
+
+
+class ResearchJob(Base):
+    __tablename__ = "research_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_type: Mapped[str] = mapped_column(String(60), index=True)
+    theme_slug: Mapped[str] = mapped_column(String(80), index=True, default="")
+    status: Mapped[str] = mapped_column(String(30), index=True, default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ResearchTask(Base):
+    __tablename__ = "research_tasks"
+    __table_args__ = (UniqueConstraint("job_id", "step_index", name="uq_research_job_step"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("research_jobs.id", ondelete="CASCADE"), index=True
+    )
+    step_index: Mapped[int] = mapped_column(Integer)
+    step_name: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(30), index=True, default="pending")
+    cursor: Mapped[str] = mapped_column(String(200), default="")
+    checkpoint_json: Mapped[str] = mapped_column(Text, default="{}")
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
