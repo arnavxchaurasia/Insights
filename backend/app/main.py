@@ -3,7 +3,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from typing import Annotated, Any
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -535,6 +535,136 @@ def list_insider_activity(
     stmt = stmt.order_by(InsiderActivity.disclosed_at.desc(), InsiderActivity.id.desc())
     stmt = stmt.limit(limit).offset(offset)
     return list(session.scalars(stmt))
+
+
+def _load_impacts_in_range(
+    session: Session,
+    from_date: date | None,
+    to_date: date | None,
+) -> list[ArticleImpact]:
+    stmt = select(ArticleImpact).options(
+        joinedload(ArticleImpact.article).joinedload(Article.source)
+    )
+    if from_date is not None:
+        stmt = stmt.where(ArticleImpact.created_at >= datetime.combine(from_date, time.min))
+    if to_date is not None:
+        stmt = stmt.where(ArticleImpact.created_at <= datetime.combine(to_date, time.max))
+    return list(session.scalars(stmt.order_by(ArticleImpact.created_at.desc())))
+
+
+@app.get("/api/impact-summary")
+def get_impact_summary(
+    session: SessionDep,
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    sector: Annotated[str | None, Query(max_length=80)] = None,
+) -> dict[str, Any]:
+    target_sector = (normalize_sector(sector) or sector.strip()) if sector else ""
+    impacts = _load_impacts_in_range(session, from_date, to_date)
+
+    buckets: dict[str, dict[str, Any]] = {}
+    for imp in impacts:
+        art_url = imp.article.url if imp.article is not None else ""
+        for order_num, items in ((1, imp.first_order), (2, imp.second_order)):
+            for item in items:
+                sec = str(item.get("sector") or "").strip()
+                if not sec:
+                    continue
+                if target_sector and sec != target_sector:
+                    continue
+                b = buckets.setdefault(
+                    sec,
+                    {
+                        "sector": sec,
+                        "up_count": 0,
+                        "down_count": 0,
+                        "mixed_count": 0,
+                        "first_order_count": 0,
+                        "second_order_count": 0,
+                        "conf_sum": 0.0,
+                        "total_mentions": 0,
+                        "source_urls": [],
+                    },
+                )
+                direction = str(item.get("direction") or "mixed").lower()
+                if direction == "up":
+                    b["up_count"] += 1
+                elif direction == "down":
+                    b["down_count"] += 1
+                else:
+                    b["mixed_count"] += 1
+                if order_num == 1:
+                    b["first_order_count"] += 1
+                else:
+                    b["second_order_count"] += 1
+                b["conf_sum"] += float(imp.confidence)
+                b["total_mentions"] += 1
+                if art_url and art_url not in b["source_urls"]:
+                    b["source_urls"].append(art_url)
+
+    sectors_out: list[dict[str, Any]] = []
+    for b in buckets.values():
+        total = b["total_mentions"]
+        sectors_out.append(
+            {
+                "sector": b["sector"],
+                "up_count": b["up_count"],
+                "down_count": b["down_count"],
+                "mixed_count": b["mixed_count"],
+                "first_order_count": b["first_order_count"],
+                "second_order_count": b["second_order_count"],
+                "total_mentions": total,
+                "avg_confidence": round(b["conf_sum"] / total, 2) if total else 0.0,
+                "source_urls": b["source_urls"][:10],
+            }
+        )
+    sectors_out.sort(key=lambda x: (-x["total_mentions"], x["sector"]))
+    return {"sectors": sectors_out}
+
+
+@app.get("/api/impact-graph")
+def get_impact_graph(
+    session: SessionDep,
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+) -> dict[str, Any]:
+    impacts = _load_impacts_in_range(session, from_date, to_date)
+    nodes_map: dict[str, dict[str, Any]] = {}
+    edges: list[dict[str, Any]] = []
+
+    for imp in impacts:
+        art = imp.article
+        art_id = imp.article_id
+        art_title = art.title if art is not None else f"Article #{art_id}"
+        art_url = art.url if art is not None else ""
+        ev_node_id = f"article:{art_id}"
+        nodes_map.setdefault(
+            ev_node_id,
+            {"id": ev_node_id, "label": art_title[:120], "kind": "event", "url": art_url},
+        )
+        for order_num, items in ((1, imp.first_order), (2, imp.second_order)):
+            for item in items:
+                sec = str(item.get("sector") or "").strip()
+                if not sec:
+                    continue
+                sec_node_id = f"sector:{sec}"
+                nodes_map.setdefault(
+                    sec_node_id,
+                    {"id": sec_node_id, "label": sec, "kind": "sector"},
+                )
+                edges.append(
+                    {
+                        "source": ev_node_id,
+                        "target": sec_node_id,
+                        "order": order_num,
+                        "direction": str(item.get("direction") or "mixed"),
+                        "why": str(item.get("why") or ""),
+                        "confidence": imp.confidence,
+                        "source_url": art_url,
+                        "article_id": art_id,
+                    }
+                )
+    return {"nodes": list(nodes_map.values()), "edges": edges}
 
 
 def _to_notification(article: Article) -> dict:
