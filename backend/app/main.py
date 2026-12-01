@@ -773,6 +773,17 @@ def _fetch_finding_notifications(
     ]
 
 
+@app.get("/api/ready")
+def ready() -> dict[str, str]:
+    """Readiness probe: verifies database connectivity (H9)."""
+    try:
+        with SessionLocal() as session:
+            session.execute(select(1))
+        return {"status": "ready"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database not ready: {exc}") from exc
+
+
 @app.get("/api/admin/bell-config", dependencies=[Depends(require_admin)])
 def get_bell_config() -> dict[str, Any]:
     """Return current Smart SSE Bell threshold and cooldown settings."""
