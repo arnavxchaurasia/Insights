@@ -1,0 +1,29 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - MI_RUN_SCHEDULER=false
+      - MI_LOG_FORMAT=json
+    volumes:
+      - ./backend/market_intel.db:/app/market_intel.db
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      - MI_LOG_FORMAT=json
+    volumes:
+      - ./backend/market_intel.db:/app/market_intel.db
+    depends_on:
+      - backend
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE=http://localhost:8000
+    depends_on:
+      - backend
