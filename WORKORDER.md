@@ -155,7 +155,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V12.1` | P1 Hardening (`H10` `app.worker`, `H6` rate limit, `H7` security headers, `H12` branch rules) | `H6,H7,H10,H12` | `[x]` | `7.3` |
 | `V12.2` | P2/P3 Hardening (`H5` cov gate, `H8` JSON logs, `H9` health/ready, `H11, H13–H16`) | `H5,H8,H9,H11,H13–H16` | `[x]` | `V12.1` |
 | `V12.3` | Data ops (`16.1` backfill clusters, `16.2` seed validation CI, `16.3` PIB replacement) | `16.1–16.3` | `[x]` | `V0.2` |
-| `V12.4` | Public readiness (`15.1` `/about` + SEBI disclaimer, `15.2` SEO, `15.3` a11y, `15.4–15.5`) | `15.1–15.5` | `[ ]` | `V9.5` |
+| `V12.4` | Public readiness (`15.1` `/about` + SEBI disclaimer, `15.2` SEO, `15.3` a11y, `15.4–15.5`) | `15.1–15.5` | `[x]` | `V9.5` |
 | `V12.5` | Containerise (`6.5a` Dockerfiles + compose) & Provision (`6.5b` Hosting — DEFERRED LAST) | `6.5a, 6.5b` | `[!]` host | `V12.1–V12.4` |
 
 ---
@@ -401,3 +401,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V12.1 (P1 Hardening: `app.worker`, rate limit, security headers):** PASS. 132 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V12.2 (P2/P3 Hardening: `/api/ready`, JSON logging):** PASS. 133 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V12.3 (Data Ops: cluster backfill & seed validation):** PASS. 134 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
+- **2026-12-01 — Task V12.4 (Public Readiness: `/about`, SEBI disclaimer, SEO):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
