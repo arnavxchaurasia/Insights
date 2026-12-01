@@ -236,15 +236,27 @@ def run_dependency_discovery(
                         "evidence_quote": filing.headline,
                     }
                 )
+        active_instruments = list(sess.scalars(select(Instrument).where(Instrument.active)))
         for art in sess.scalars(select(Article)):
             if term in art.title.lower():
-                candidates.append(
-                    {
-                        "query": art.title,
-                        "evidence_url": art.url,
-                        "evidence_quote": art.title,
-                    }
-                )
+                companies: list[str] = []
+                if art.tag is not None and getattr(art.tag, "companies", None):
+                    companies = [str(c) for c in art.tag.companies if str(c).strip()]
+                if not companies:
+                    title_l = art.title.lower()
+                    for inst in active_instruments:
+                        if inst.nse_symbol and inst.nse_symbol.lower() in title_l:
+                            companies.append(inst.nse_symbol)
+                        elif inst.company_name and inst.company_name.lower() in title_l:
+                            companies.append(inst.company_name)
+                for comp in companies:
+                    candidates.append(
+                        {
+                            "query": comp,
+                            "evidence_url": art.url,
+                            "evidence_quote": art.title,
+                        }
+                    )
         return {"candidates": candidates}
 
     def t3_verify_listings(sess: Session, job: ResearchJob, task: ResearchTask) -> dict[str, Any]:

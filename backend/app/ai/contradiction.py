@@ -118,7 +118,7 @@ def find_contradictions(
             polarity = _norm_dir(raw_dir)
             if polarity is None:
                 continue
-            mech = str(item.get("mechanism") or imp.evidence or "")
+            mech = str(item.get("why") or imp.evidence or "")
             sec_bucket = impact_by_sector.setdefault(sec, {"bullish": [], "bearish": []})
             sec_bucket[polarity].append((imp.id, raw_dir, mech))
 

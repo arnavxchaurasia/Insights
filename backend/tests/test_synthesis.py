@@ -51,7 +51,7 @@ def test_synthesis_engine_and_significance_gate() -> None:
                 DemandSignal(
                     article_id=a1.id,
                     trigger_type="capex_expansion",
-                    theme="Solar",
+                    theme=f"Solar-{tag}",
                     direction="up",
                     magnitude="strong",
                     horizon="1-4q",
@@ -62,7 +62,7 @@ def test_synthesis_engine_and_significance_gate() -> None:
                 DemandSignal(
                     article_id=a2.id,
                     trigger_type="demand_surge",
-                    theme="Solar",
+                    theme=f"Solar-{tag}",
                     direction="up",
                     magnitude="strong",
                     horizon="1-4q",
@@ -75,9 +75,9 @@ def test_synthesis_engine_and_significance_gate() -> None:
                     first_order_json=json.dumps(
                         [
                             {
-                                "sector": "Solar",
+                                "sector": f"Solar-{tag}",
                                 "direction": "positive",
-                                "mechanism": "Order book visibility",
+                                "why": "Order book visibility",
                             }
                         ]
                     ),
@@ -105,13 +105,13 @@ def test_synthesis_engine_and_significance_gate() -> None:
 
         created = synthesize_findings(session, window_days=30, min_significance=0.55)
         themes = {f.theme for f in created}
-        assert "Solar" in themes
+        assert f"Solar-{tag}" in themes
         assert f"NicheNoise-{tag}" not in themes
 
     client = TestClient(app)
-    res = client.get("/api/findings?sector=Solar")
+    res = client.get(f"/api/findings?sector=Solar-{tag}")
     assert res.status_code == 200
     body = res.json()
     assert body["count"] >= 1
-    assert body["items"][0]["theme"] == "Solar"
+    assert body["items"][0]["theme"] == f"Solar-{tag}"
     assert body["items"][0]["direction"] == "bullish"

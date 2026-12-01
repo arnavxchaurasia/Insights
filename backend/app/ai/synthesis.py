@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.ai.contradiction import find_contradictions
 from app.models import (
@@ -57,7 +57,9 @@ def synthesize_findings(
     )
     edge_rows = list(
         session.scalars(
-            select(DependencyEdge).where(DependencyEdge.verification_status == "verified")
+            select(DependencyEdge)
+            .options(joinedload(DependencyEdge.theme), joinedload(DependencyEdge.instrument))
+            .where(DependencyEdge.verification_status == "verified")
         ).all()
     )
     contradictions = find_contradictions(session, window_days=window_days)
@@ -104,7 +106,7 @@ def synthesize_findings(
                 {
                     "table": "impacts",
                     "id": imp.id,
-                    "text": str(item.get("mechanism") or imp.evidence)[:160],
+                    "text": str(item.get("why") or imp.evidence)[:160],
                 }
             )
 
@@ -134,10 +136,14 @@ def synthesize_findings(
         )
 
     for edge in edge_rows:
+        theme_slug = (edge.theme.slug if edge.theme else "").replace("_", " ").lower()
+        theme_name = (edge.theme.name if edge.theme else "").lower()
         for k, b in buckets.items():
+            kl = k.lower()
             if (
-                k.lower() in (edge.exposure_type or "").lower()
-                or k.lower() in (edge.evidence_quote or "").lower()
+                (theme_slug and (kl in theme_slug or theme_slug in kl))
+                or (theme_name and (kl in theme_name or theme_name in kl))
+                or kl in (edge.evidence_quote or "").lower()
             ):
                 b["graph_edges"] += 1
                 if edge.instrument is not None and edge.instrument.nse_symbol:
@@ -167,6 +173,17 @@ def synthesize_findings(
             direction = "bearish"
         else:
             direction = "mixed"
+
+        existing = session.scalar(
+            select(Finding.id).where(
+                Finding.status == "active",
+                Finding.theme == b["theme"],
+                Finding.direction == direction,
+                Finding.created_at >= cutoff,
+            )
+        )
+        if existing is not None:
+            continue
 
         finding = Finding(
             theme=b["theme"],

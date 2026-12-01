@@ -428,6 +428,7 @@ class DependencyEdge(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
     instrument: Mapped[Instrument | None] = relationship()
+    theme: Mapped[Theme] = relationship()
 
 
 class ResearchJob(Base):
