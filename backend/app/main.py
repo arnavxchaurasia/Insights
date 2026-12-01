@@ -731,3 +731,16 @@ async def stream(request: Request, since_id: Annotated[int, Query(ge=0)] = 0) ->
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@app.get("/api/contradictions")
+def get_contradictions(
+    days: int = Query(default=30, ge=1, le=365),
+    sector: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """Return opposing macro, demand, credit, and impact signals ("Devil's Advocate")."""
+    from app.ai.contradiction import find_contradictions
+
+    with SessionLocal() as session:
+        items = find_contradictions(session, window_days=days, sector=sector)
+        return {"days": days, "count": len(items), "items": [c.to_dict() for c in items]}

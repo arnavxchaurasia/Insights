@@ -140,7 +140,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V8.5` | Stateful Memory Retention & TTL Compaction worker + Admin DB footprint view | — | `[x]` | `V8.2, V1.4` |
 | **V9** | **Layer 3 Main Synthesis Engine, Cross-Impact & Smart Bell** | `14.2–14.5` | | |
 | `V9.1` | Cross-Impact Aggregation API (`/api/impact-summary`) & Graph API (`/api/impact-graph`) | `14.2, 14.3` | `[x]` | `V0.2, 7.3` |
-| `V9.2` | Contradiction ("Devil's Advocate") Checker (opposing macro/commodity/credit signals) | — | `[ ]` | `V5.3, V7.1–V7.3` |
+| `V9.2` | Contradiction ("Devil's Advocate") Checker (opposing macro/commodity/credit signals) | — | `[x]` | `V5.3, V7.1–V7.3` |
 | `V9.3` | Main Synthesis Engine & Significance Gate (`findings` table: L1 + L2 + Graph) | — | `[ ]` | `V4.3, V8.1, V9.2` |
 | `V9.4` | Smart SSE Bell upgrade (Findings-first bell + cooldown/threshold tuner in `/admin`) | — | `[ ]` | `V9.3, V1.4` |
 | `V9.5` | `/impact` Explorer UI + `/digest` Weekly Cross-Impact Digest | `14.4, 14.5` | `[ ]` | `V9.1` |
@@ -392,3 +392,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V8.4 (Corporate Fact Store & Graph Curation Queue):** PASS. 123 pytest pass; `ruff`, `mypy`, `alembic upgrade head` (`59f9e50559cb`), `eslint`, `next typegen`, `tsc` clean.
 - **2026-12-01 — Task V8.5 (Memory Retention & TTL Compaction Worker):** PASS. 125 pytest pass; `ruff`, `mypy`, `eslint`, `next typegen`, `tsc` clean.
 - **2026-12-01 — Task V9.1 (Cross-Impact Aggregation & Graph APIs):** PASS. 126 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
+- **2026-12-01 — Task V9.2 (Contradiction / Devil's Advocate Checker):** PASS. 127 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
