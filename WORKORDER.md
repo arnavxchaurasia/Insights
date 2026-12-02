@@ -348,7 +348,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | D | Hosting provider (VPS + Compose vs PaaS vs Vercel+PaaS) | `[ ]` open | `V12.5` |
 | E | FII/DII live feed source (Permitted download / CSV / Licensed API) | `[~]` Seed + CSV + `http_json` ready via `V4` | `V4` live |
 | F | Market data & Commodities permitted API (VIX, indices, Brent, metals) | `[ ]` open | `V5.1, V5.2` |
-| G | Managed Auth provider (Clerk / Auth0 / Supabase / etc.) | `[ ]` open | `V11.1` |
+| G | Managed Auth provider (Clerk / Auth0 / Supabase / etc.) | `[x]` **Clerk (decided 2026-12-02)** | `V11.1` |
 | H | Open-source LICENSE | `[x]` **Apache-2.0** (`LICENSE` in repo) | Done |
 | I | PR-based flow on `main` | `[x]` **Decided 2026-11-15** | Ongoing |
 | J | Weekly digest delivery (on-site `/digest` vs email) | `[ ]` open (default: on-site) | `V9.5` |
