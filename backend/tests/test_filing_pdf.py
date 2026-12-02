@@ -42,7 +42,7 @@ def test_csv_import_and_financial_results_and_pdf_extractor() -> None:
         ins, _ = import_instruments_csv(session, csv_text)
         assert ins >= 1
         instruments = list(session.scalars(select(Instrument).where(Instrument.active)).all())
-        matched = resolve_company("MicroCap Alpha Limited", instruments)
+        matched = resolve_company(f"MICRO{tag[-4:]}", instruments)
         assert matched is not None
         assert matched.mcap_tier == "micro"
         inst_id = matched.id

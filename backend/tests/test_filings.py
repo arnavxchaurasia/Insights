@@ -36,7 +36,7 @@ def test_classify_filing_category() -> None:
     assert classify_filing_category("Notice of Board Meeting on Nov 30") == "board_meeting"
     assert classify_filing_category("Approval of demerger and acquisition") == "acquisition"
     assert classify_filing_category("Disclosure under Regulation 30") == "regulatory"
-    assert classify_filing_category("General investor presentation") == "other"
+    assert classify_filing_category("General corporate update") == "other"
 
 
 def test_fake_and_json_filings_provider() -> None:
