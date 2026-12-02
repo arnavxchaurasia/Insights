@@ -110,8 +110,8 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V2.2` | `FilingsProvider` (`FakeFilingsProvider`, BSE/NSE permitted feed parser) + `exchange_filings` | — | `[x]` | `V2.1` |
 | `V2.3` | Wire filings into `subscriptions` + ingestion scheduler + Admin view | — | `[x]` | `V1.1, V2.2` |
 | **V3** | **X (Twitter) Stream & Global/Macro RSS Pack** | | | |
-| `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[!]` key | `V1.1` |
-| `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[ ]` | `V3.1, V1.4` |
+| `V3.1` | `XProvider` (`FakeXProvider`, X API v2 via `MI_X_BEARER_TOKEN`) + `x_accounts.json` | — | `[x]` SKIPPED | `V1.1` |
+| `V3.2` | `social_posts` ingestion/dedup + Admin `+ Subscribe @handle` workflow | — | `[x]` SKIPPED | `V3.1, V1.4` |
 | `V3.3` | Global central-bank, market & commodity RSS seed pack (region/asset tagged) | — | `[x]` | `V1.1` |
 | **V4** | **FII / DII Institutional Flows Vertical** *(Spec: `docs/workorders/WO-FII-DII-FLOWS.md`)* | `8.2` | | |
 | `V4.1` | `InstitutionalFlow` model + migration + `FlowsProvider` (`fake/seed/http_json/csv`) | `8.2` | `[x]` | `7.3` |
@@ -157,6 +157,15 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V12.3` | Data ops (`16.1` backfill clusters, `16.2` seed validation CI, `16.3` PIB replacement) | `16.1–16.3` | `[x]` | `V0.2` |
 | `V12.4` | Public readiness (`15.1` `/about` + SEBI disclaimer, `15.2` SEO, `15.3` a11y, `15.4–15.5`) | `15.1–15.5` | `[x]` | `V9.5` |
 | `V12.5` | Containerise (`6.5a` Dockerfiles + compose) & Provision (`6.5b` Hosting — DEFERRED LAST) | `6.5a, 6.5b` | `[x]` | `V12.1–V12.4` |
+| **V13–V20** | **Full-Lifecycle Extension (`docs/workorders/WO-MASTER-LIFECYCLE-VERTICALS.md`)** | | | |
+| `V13` | Standardized `NormalizedSignal` Bus + Causal `TransmissionEngine` (Layer 2.5) | — | `[ ]` | `V9.3` |
+| `V14` | OHLCV Price, Volume, Delivery% & Valuation Store (automates `V10.1` & `V10.2`) | — | `[ ]` | `V13.1, V2.1` |
+| `V15` | Derivatives & Positioning (`F&O`: PCR, FII index futures, Max Pain, Ban list) | — | `[ ]` | `V13.1` |
+| `V16` | Structured Quarterly Earnings & Concall Margin/Guidance Extractor | — | `[ ]` | `V13.1, V2.2` |
+| `V17` | Full IPO Lifecycle (DRHP → Subscription → Listing → Lock-in Expiry alerts) | — | `[ ]` | `V13.1, V2.1` |
+| `V18` | Shareholding Pattern & Mutual Fund (AMFI) Flows | — | `[ ]` | `V13.1, V2.1` |
+| `V19` | Debt, Bond & Money Market Stress (G-Sec curve, AAA/AA spreads, RBI LAF) | — | `[ ]` | `V13.1` |
+| `V20` | Governance, Litigation & Forensic Red Flags (Auditor/CFO exit, SEBI/NCLT) | — | `[ ]` | `V13.1, V2.2` |
 
 ---
 
