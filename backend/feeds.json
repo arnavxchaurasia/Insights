@@ -21,5 +21,7 @@
   {"name": "ECB - Press Releases", "category": "central_bank", "role_tag": "regulator", "url": "https://www.ecb.europa.eu/rss/press.html"},
   {"name": "BoJ - What's New", "category": "central_bank", "role_tag": "regulator", "url": "https://www.boj.or.jp/en/rss/whatsnew.xml"},
   {"name": "EIA - Today in Energy", "category": "commodity", "role_tag": "macro", "url": "https://www.eia.gov/rss/todayinenergy.xml"},
-  {"name": "MarketWatch - Top Stories", "category": "global_market", "role_tag": "macro", "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"}
+  {"name": "MarketWatch - Top Stories", "category": "global_market", "role_tag": "macro", "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"},
+  {"name": "Google News IN - NSE/SEBI/RBI", "category": "news", "role_tag": "news", "url": "https://news.google.com/rss/search?q=Indian+stock+market+NSE+SEBI+RBI&hl=en-IN&gl=IN&ceid=IN:en"},
+  {"name": "Google News IN - Order Wins & Capex", "category": "news", "role_tag": "news", "url": "https://news.google.com/rss/search?q=India+order+win+crore+capex+PSU&hl=en-IN&gl=IN&ceid=IN:en"}
 ]
