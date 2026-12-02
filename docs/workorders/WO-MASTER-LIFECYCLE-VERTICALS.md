@@ -38,13 +38,19 @@
   - Add `emit_signal(session, ...)` (idempotent by `dedup_key`, enforces `0.0 <= confidence <= 1.0`).
 - **Commit:** `feat(signals): add standardized NormalizedSignal bus and migration (V13.1)`
 
-### `[ ]` V13.2 — Causal Transmission Engine (`transmission_rules` + `expand_signal`)
+### `[ ]` V13.2 — Signed Causal Relation Graph (`transmission_rules` + `expand_signal`)
 - **Files:** `backend/transmission_rules.json` (new), `backend/app/signals/transmission.py` (new), `backend/app/ai/synthesis.py`, `backend/tests/test_transmission.py`
-- **Spec:**
-  - Create curated `backend/transmission_rules.json` mapping upstream shocks to downstream canonical sectors/instruments (e.g. `COMMODITY:IRON_ORE` up → `Metals` producer `up`, `Auto`/`Capital Goods`/`Infrastructure` input-cost `down`; `COMMODITY:CRUDE` up → `Oil & Gas` `up`, `Chemicals`/`Logistics` `down`; `MACRO:GSEC_10Y` up → `Banking`/`Real Estate` `down`).
-  - `expand_signal(signal)` deterministically emits 1-hop downstream `TransmissionImpact`s with `order=2` and decaying confidence (`signal.confidence * 0.75`).
-  - Wire `NormalizedSignal` + `expand_signal()` into `synthesize_findings()` in `backend/app/ai/synthesis.py` so **every** vertical automatically feeds the Main Synthesis Engine & Bell.
-- **Commit:** `feat(signals): add causal TransmissionEngine and wire into Synthesis (V13.2)`
+- **Spec (Deterministic — zero LLM needed):**
+  - Model every cross-entity relationship as a typed, signed, weighted edge:
+    `(source_key, relation_type, target_key, polarity_multiplier: +1 | -1, weight: 0.0..1.0, reason)`
+  - Support 4 standardized `relation_type`s in `backend/transmission_rules.json`:
+    1. `PRODUCER_OF` (`+1`): `COMMODITY:IRON_ORE` up → `Metals` miners (`+1`)
+    2. `INPUT_COST_OF` (`-1`): `COMMODITY:IRON_ORE` up → `Auto` / `Capital Goods` / `Infrastructure` (`-1` margin headwind); `COMMODITY:CRUDE` up → `Chemicals` / `Logistics` (`-1`)
+    3. `COMPETES_WITH` (`-1`): **Company downfall → Peer uptrend** (e.g., if Company A gets a negative/risk signal — plant shutdown, SEBI ban, auditor exit, loss of share — peers in the same sub-sector receive `-1 * source_polarity = +1` market-share tailwind!)
+    4. `RATE_SENSITIVE_TO` (`-1`): `MACRO:GSEC_10Y` / `MACRO:RBI_REPO` up → `Banking` / `Real Estate` / `Financial Services` (`-1`)
+  - `expand_signal(signal, max_hops=2)` deterministically computes `target_polarity = source_polarity * polarity_multiplier` with decaying confidence (`signal.confidence * weight * 0.75^hop`).
+  - Wire `NormalizedSignal` + `expand_signal()` into `synthesize_findings()` in `backend/app/ai/synthesis.py` so **every** vertical automatically feeds the Main Synthesis Engine & Bell without needing an agentic LLM.
+- **Commit:** `feat(signals): add signed causal TransmissionEngine and wire into Synthesis (V13.2)`
 
 ---
 
