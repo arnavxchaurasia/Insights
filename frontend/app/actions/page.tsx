@@ -54,6 +54,11 @@ const ACTION_TYPES = [
   { key: "split", label: "Split" },
   { key: "demerger", label: "Demerger" },
   { key: "rights", label: "Rights" },
+  { key: "ipo", label: "IPO" },
+  { key: "qip", label: "QIP" },
+  { key: "fpo", label: "FPO" },
+  { key: "ofs", label: "OFS" },
+  { key: "preferential", label: "Preferential" },
 ];
 
 function first(value: string | string[] | undefined): string {

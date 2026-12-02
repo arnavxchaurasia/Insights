@@ -6,7 +6,22 @@ from sqlalchemy.orm import Session, joinedload
 
 from .models import CorporateAction, ExchangeFiling, InsiderActivity, OrderCapexEvent
 
-ACTION_TYPES = frozenset({"dividend", "buyback", "bonus", "split", "demerger", "rights"})
+ACTION_TYPES = frozenset(
+    {
+        "dividend",
+        "buyback",
+        "bonus",
+        "split",
+        "demerger",
+        "rights",
+        "ipo",
+        "fpo",
+        "qip",
+        "ofs",
+        "preferential",
+        "warrant",
+    }
+)
 MATERIALITY_THRESHOLD_PCT = 10.0
 
 _AMOUNT_RE = re.compile(r"(?:Rs\.?|INR|₹)\s*[\d,]+(?:\.\d+)?(?:\s*(?:cr|crore|crores))?", re.I)
@@ -33,6 +48,18 @@ def extract_corporate_action(headline: str) -> tuple[str, str] | None:
         action_type = "demerger"
     elif "rights issue" in lower or "rights entitlement" in lower:
         action_type = "rights"
+    elif any(kw in lower for kw in ("initial public offer", "drhp", "rhp", "ipo")):
+        action_type = "ipo"
+    elif any(kw in lower for kw in ("follow-on public offer", "further public offer", "fpo")):
+        action_type = "fpo"
+    elif any(kw in lower for kw in ("qualified institutional placement", "qip")):
+        action_type = "qip"
+    elif any(kw in lower for kw in ("offer for sale", "ofs")):
+        action_type = "ofs"
+    elif any(kw in lower for kw in ("preferential issue", "preferential allotment")):
+        action_type = "preferential"
+    elif any(kw in lower for kw in ("convertible warrant", "share warrant", "warrants")):
+        action_type = "warrant"
 
     if action_type is None:
         return None
