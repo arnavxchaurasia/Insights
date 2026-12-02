@@ -802,16 +802,109 @@ def update_bell_config(
 
 
 @app.get("/api/notifications")
-def notifications(session: SessionDep, limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
+def notifications(
+    request: Request,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    watchlist_only: bool = Query(default=False),
+) -> dict:
     """Findings-first notification items for the bell panel, plus the current max id."""
     items = _fetch_notifications(session, 0, limit, newest_first=True)
     min_sig = float(_BELL_CONFIG["min_significance"])
     findings = _fetch_finding_notifications(session, 0, limit, min_sig)
+    if watchlist_only:
+        from app.models import UserAccount, Watchlist
+
+        ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
+        user = session.scalar(select(UserAccount).where(UserAccount.external_id == ext_id))
+        wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id)) if user else None
+        if wl is not None:
+            sectors = {s.lower() for s in json.loads(wl.sectors_json or "[]")}
+            themes = {t.lower() for t in json.loads(wl.themes_json or "[]")}
+            findings = [
+                f
+                for f in findings
+                if f["sector"].lower() in sectors or f["theme"].lower() in themes
+            ]
     return {
         "findings": findings,
         "items": items,
         "latest_id": items[0]["id"] if items else 0,
         "latest_finding_id": findings[0]["id"] if findings else 0,
+    }
+
+
+class WatchlistPayload(BaseModel):
+    sectors: list[str] = Field(default_factory=list)
+    tickers: list[str] = Field(default_factory=list)
+    themes: list[str] = Field(default_factory=list)
+
+
+def _get_or_create_user(session: Session, external_id: str) -> Any:
+    from app.models import UserAccount
+
+    user = session.scalar(select(UserAccount).where(UserAccount.external_id == external_id))
+    if user is None:
+        user = UserAccount(
+            external_id=external_id,
+            email="",
+            display_name=external_id,
+            created_at=datetime.now(UTC).replace(tzinfo=None),
+        )
+        session.add(user)
+        session.flush()
+    return user
+
+
+@app.get("/api/watchlist")
+def get_watchlist(request: Request, session: SessionDep) -> dict[str, Any]:
+    """Return the current user's watchlist (sectors, tickers, themes)."""
+    from app.models import Watchlist
+
+    ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
+    user = _get_or_create_user(session, ext_id)
+    wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id))
+    if wl is None:
+        return {"user": ext_id, "sectors": [], "tickers": [], "themes": []}
+    return {
+        "user": ext_id,
+        "sectors": json.loads(wl.sectors_json or "[]"),
+        "tickers": json.loads(wl.tickers_json or "[]"),
+        "themes": json.loads(wl.themes_json or "[]"),
+    }
+
+
+@app.put("/api/watchlist")
+def put_watchlist(
+    payload: WatchlistPayload, request: Request, session: SessionDep
+) -> dict[str, Any]:
+    """Create or update the current user's watchlist."""
+    from app.models import Watchlist
+
+    ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
+    user = _get_or_create_user(session, ext_id)
+    wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id))
+    now = datetime.now(UTC).replace(tzinfo=None)
+    if wl is None:
+        wl = Watchlist(
+            user_id=user.id,
+            sectors_json=json.dumps(payload.sectors),
+            tickers_json=json.dumps(payload.tickers),
+            themes_json=json.dumps(payload.themes),
+            updated_at=now,
+        )
+        session.add(wl)
+    else:
+        wl.sectors_json = json.dumps(payload.sectors)
+        wl.tickers_json = json.dumps(payload.tickers)
+        wl.themes_json = json.dumps(payload.themes)
+        wl.updated_at = now
+    session.commit()
+    return {
+        "user": ext_id,
+        "sectors": payload.sectors,
+        "tickers": payload.tickers,
+        "themes": payload.themes,
     }
 
 

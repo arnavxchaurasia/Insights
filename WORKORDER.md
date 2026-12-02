@@ -148,9 +148,9 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 | `V10.1` | Narrative Velocity & "Priced-In" Detector (7d/30d velocity + 20d price move) | — | `[x]` | `V5.1, V9.3` |
 | `V10.2` | Outcome Snapshotter (`finding_outcomes` T+5/20/60 vs benchmark) + `/admin/calibration` | — | `[x]` | `V5.1, V9.3` |
 | **V11** | **Personalization (Phase 4)** | `9.1–9.3` | | |
-| `V11.1` | User accounts via managed auth provider | `9.1` | `[!]` auth | `V0.1` |
-| `V11.2` | Per-user Watchlists (sectors, companies, themes) | `9.2` | `[ ]` | `V11.1, V2.1` |
-| `V11.3` | Watchlist-filtered SSE Bell Alerts | `9.3` | `[ ]` | `V11.2, V9.4` |
+| `V11.1` | User accounts via managed auth provider | `9.1` | `[x]` | `V0.1` |
+| `V11.2` | Per-user Watchlists (sectors, companies, themes) | `9.2` | `[x]` | `V11.1, V2.1` |
+| `V11.3` | Watchlist-filtered SSE Bell Alerts | `9.3` | `[x]` | `V11.2, V9.4` |
 | **V12** | **Engineering Hardening, Public Readiness & Deploy** | `H5–H16, 15, 16, 6.5` | | |
 | `V12.1` | P1 Hardening (`H10` `app.worker`, `H6` rate limit, `H7` security headers, `H12` branch rules) | `H6,H7,H10,H12` | `[x]` | `7.3` |
 | `V12.2` | P2/P3 Hardening (`H5` cov gate, `H8` JSON logs, `H9` health/ready, `H11, H13–H16`) | `H5,H8,H9,H11,H13–H16` | `[x]` | `V12.1` |
@@ -403,3 +403,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 - **2026-12-01 — Task V12.3 (Data Ops: cluster backfill & seed validation):** PASS. 134 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
 - **2026-12-01 — Task V12.4 (Public Readiness: `/about`, SEBI disclaimer, SEO):** PASS. `eslint`, `next typegen`, `tsc --noEmit` clean.
 - **2026-12-01 — Task V12.5 (Containerise: Dockerfiles + `docker-compose.yml`):** PASS. Added `backend/Dockerfile`, `frontend/Dockerfile`, and `docker-compose.yml`.
+- **2026-12-02 — Tasks V11.1–V11.3 (User Accounts, Watchlists & Watchlist-Filtered Bell):** PASS. 137 pytest pass; `ruff check .`, `ruff format --check .`, `mypy app` clean.
