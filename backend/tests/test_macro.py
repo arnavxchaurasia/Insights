@@ -38,3 +38,18 @@ def test_fake_and_fred_market_providers() -> None:
         upsert_ticks(session, fred_recs)
         row = session.scalar(select(MarketTick).where(MarketTick.symbol == "DGS10"))
         assert row is not None
+
+
+def test_commodity_sector_map_valid_in_taxonomy() -> None:
+    import json
+    from pathlib import Path
+
+    from app.macro.regime import load_commodity_sector_map
+
+    tax_path = Path(__file__).resolve().parent.parent / "taxonomy.json"
+    valid_sectors = set(json.loads(tax_path.read_text(encoding="utf-8"))["sectors"])
+    cmap = load_commodity_sector_map()
+    assert len(cmap) >= 3
+    for cfg in cmap.values():
+        for sec in cfg["beneficiary_sectors"] + cfg["margin_headwind_sectors"]:
+            assert sec in valid_sectors

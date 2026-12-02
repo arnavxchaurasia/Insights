@@ -1,0 +1,17 @@
+{
+  "DCOILBRENTEU": {
+    "name": "Brent Crude Oil",
+    "beneficiary_sectors": ["Oil & Gas", "Energy"],
+    "margin_headwind_sectors": ["Chemicals", "Logistics", "Auto", "Cement"]
+  },
+  "PCOPPUSDM": {
+    "name": "Copper (Global)",
+    "beneficiary_sectors": ["Metals"],
+    "margin_headwind_sectors": ["Electronics & EMS", "Capital Goods", "Power & Renewables"]
+  },
+  "GOLDAMGBD228NLBM": {
+    "name": "Gold (London AM)",
+    "beneficiary_sectors": ["Financial Services"],
+    "margin_headwind_sectors": []
+  }
+}
