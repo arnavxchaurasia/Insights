@@ -53,3 +53,38 @@ def test_commodity_sector_map_valid_in_taxonomy() -> None:
     for cfg in cmap.values():
         for sec in cfg["beneficiary_sectors"] + cfg["margin_headwind_sectors"]:
             assert sec in valid_sectors
+
+
+def test_macro_api_and_regime_flags() -> None:
+    from datetime import UTC, datetime
+
+    from fastapi.testclient import TestClient
+
+    from app.macro.provider import MarketTickRecord
+    from app.main import app
+
+    Base.metadata.create_all(bind=engine)
+    today = datetime.now(UTC).date()
+    with SessionLocal() as session:
+        upsert_ticks(
+            session,
+            [
+                MarketTickRecord(
+                    symbol="VIXCLS",
+                    name="CBOE VIX",
+                    asset_class="volatility",
+                    region="US",
+                    trade_date=today,
+                    close=23.5,
+                    change_pct=15.0,
+                    source_name="FRED",
+                )
+            ],
+        )
+
+    client = TestClient(app)
+    res = client.get("/api/macro")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["source"] == "FRED"
+    assert any(f["flag"] == "VIX_ELEVATED" for f in body["regime_flags"])

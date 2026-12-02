@@ -784,6 +784,14 @@ def ready() -> dict[str, str]:
         raise HTTPException(status_code=503, detail=f"Database not ready: {exc}") from exc
 
 
+@app.get("/api/macro")
+def get_macro(session: SessionDep) -> dict[str, Any]:
+    """Return deterministic macro regime flags, latest FRED ticks, and commodity margin notes."""
+    from app.macro.regime import compute_macro_regime
+
+    return compute_macro_regime(session)
+
+
 @app.get("/api/admin/bell-config", dependencies=[Depends(require_admin)])
 def get_bell_config() -> dict[str, Any]:
     """Return current Smart SSE Bell threshold and cooldown settings."""
