@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import httpx
+from sqlalchemy import select
+
+from app.db import SessionLocal, engine
+from app.macro.provider import FakeMarketProvider, FredCsvMarketProvider, upsert_ticks
+from app.models import Base, MarketTick
+
+
+def test_fake_and_fred_market_providers() -> None:
+    Base.metadata.create_all(bind=engine)
+
+    # 1. FakeMarketProvider + idempotent upsert
+    fake_recs = FakeMarketProvider().fetch_ticks()
+    assert len(fake_recs) >= 4
+    with SessionLocal() as session:
+        n1 = upsert_ticks(session, fake_recs)
+        n2 = upsert_ticks(session, fake_recs)
+        assert n1 >= 0
+        assert n2 == 0
+
+    # 2. FredCsvMarketProvider with MockTransport (including '.' missing values)
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "DGS10" in str(request.url):
+            csv_body = "DATE,DGS10\n2026-11-28,4.20\n2026-11-29,.\n2026-11-30,4.41\n"
+            return httpx.Response(200, text=csv_body)
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        fred_recs = FredCsvMarketProvider(client=client).fetch_ticks()
+        assert len(fred_recs) == 1
+        assert fred_recs[0].symbol == "DGS10"
+        assert fred_recs[0].close == 4.41
+        assert fred_recs[0].change_pct == 5.0
+
+    with SessionLocal() as session:
+        upsert_ticks(session, fred_recs)
+        row = session.scalar(select(MarketTick).where(MarketTick.symbol == "DGS10"))
+        assert row is not None

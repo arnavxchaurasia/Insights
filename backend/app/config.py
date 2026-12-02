@@ -38,7 +38,9 @@ class Settings(BaseSettings):
 
     # Exchange filings configuration (env prefix MI_FILINGS_*)
     filings_provider: str = "fake"
-    filings_extract_pdfs: bool = False  # "fake" | "bse_rss" | "json"
+    filings_extract_pdfs: bool = False
+    market_provider: str = "fake"
+    market_timeout_seconds: float = 20.0  # "fake" | "bse_rss" | "json"
     filings_bse_rss_url: str = "https://www.bseindia.com/data/xml/notices.xml"
     filings_json_url: str | None = None
     filings_timeout_seconds: float = 20.0

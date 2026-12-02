@@ -531,3 +531,19 @@ class Watchlist(Base):
     tickers_json: Mapped[str] = mapped_column(Text, default="[]")
     themes_json: Mapped[str] = mapped_column(Text, default="[]")
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class MarketTick(Base):
+    __tablename__ = "market_ticks"
+    __table_args__ = (UniqueConstraint("symbol", "trade_date", name="uq_market_ticks_sym_date"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(30), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    asset_class: Mapped[str] = mapped_column(String(30), index=True)
+    region: Mapped[str] = mapped_column(String(20), default="GLOBAL")
+    trade_date: Mapped[date] = mapped_column(Date, index=True)
+    close: Mapped[float] = mapped_column(Float)
+    change_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source_name: Mapped[str] = mapped_column(String(120), default="FRED")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime)
