@@ -13,8 +13,52 @@ interface FindingItem {
   significance_score: number;
   confidence: number;
   contradiction_count: number;
+  contradictions?: ContradictionItem[];
+  evidence?: Array<{ table: string; id: number; text: string }>;
   affected_tickers: string[];
   created_at: string;
+}
+
+function downloadBlob(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportFindingMarkdown(f: FindingItem) {
+  const lines = [
+    `# Finding Evidence Brief: ${f.title}`,
+    "",
+    `- **Theme:** ${f.theme}`,
+    `- **Sector:** ${f.sector}`,
+    `- **Direction:** ${f.direction}`,
+    `- **Significance:** ${(f.significance_score * 100).toFixed(0)}%`,
+    `- **Confidence:** ${(f.confidence * 100).toFixed(0)}%`,
+    `- **Affected Tickers:** ${f.affected_tickers.join(", ") || "None"}`,
+    `- **Created At:** ${f.created_at}`,
+    "",
+    "## Summary",
+    f.summary,
+    "",
+    "## Supporting Evidence (L1 Signals & Filings)",
+    ...(f.evidence?.length
+      ? f.evidence.map((e) => `- [${e.table}#${e.id}] ${e.text}`)
+      : ["- None recorded"]),
+    "",
+    "## Devil's Advocate Contradictions",
+    ...(f.contradictions?.length
+      ? f.contradictions.map(
+          (c) => `- **${c.topic}** (${c.severity}): Bullish: ${c.bullish_summary} | Bearish: ${c.bearish_summary}`,
+        )
+      : ["- None detected"]),
+    "",
+    "> Informational only — not investment advice.",
+  ];
+  downloadBlob(`finding-${f.id}-${f.theme.toLowerCase()}.md`, lines.join("\n"), "text/markdown");
 }
 
 interface ContradictionItem {
@@ -109,6 +153,28 @@ export default function WeeklyDigestPage() {
                         Tickers: {f.affected_tickers.join(", ")}
                       </p>
                     )}
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => exportFindingMarkdown(f)}
+                        className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      >
+                        Export .md
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadBlob(
+                            `finding-${f.id}-${f.theme.toLowerCase()}.json`,
+                            JSON.stringify(f, null, 2),
+                            "application/json",
+                          )
+                        }
+                        className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      >
+                        Export .json
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>

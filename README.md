@@ -1,63 +1,49 @@
-# Market Intel
+# Market Intel (`Insights`)
 
-Indian market, economy and policy news in one place. Phase 1: RSS ingestion and a news feed.
+An autonomous 4-layer Indian equity, macro, and policy intelligence platform built with **FastAPI + SQLAlchemy + Next.js 16 (App Router)**.
 
-## Layout
-
-- `backend/` — FastAPI service. Ingests the feeds in `feeds.json` every 15 minutes, de-duplicates by normalised URL, and serves `/api/articles` and `/api/sources`.
-- `frontend/` — Next.js app that renders the feed (category filter, headline search, pagination).
-
-## Run locally
-
-Backend (from `backend/`):
+## 4-Layer Architecture
 
 ```
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.main:app --port 8000
+Layer 1 (Signal Extraction)
+  RSS Feeds + NSE/BSE Filings + PDF Reports + FRED Macro CSVs
+    └─► Cluster AI Cache ─► Tagger + Impact + Demand/Policy/Credit Extractors
+          │
+Layer 2 (Supply-Chain Knowledge Graph)
+  Themes ─► Value-Chain Roles ─► Grounded DependencyEdges ─► Listed Instruments
+          │
+Layer 3 (Synthesis & Devil's Advocate)
+  Contradiction Checker ─► Significance Gate ─► Findings ─► Findings-First SSE Bell
+          │
+Layer 4 (FDE Calibration & Narrative Velocity)
+  7d/30d Velocity + Priced-In Detector ─► T+5/20/60 Outcome Snapshotter (/admin/calibration)
 ```
 
-Frontend (from `frontend/`):
+## Key Views
 
+- `/` — Real-time news feed, category/sector filters, Clerk auth & Findings-first SSE bell
+- `/impact` — Cross-Impact Explorer (sector net impact + second-order graph edges)
+- `/digest` — Weekly Cross-Impact Digest with **Exportable Finding Evidence Briefs (`.md` / `.json`)**
+- `/flows` — FII/DII institutional flow tracker
+- `/macro` — Zero-key FRED macro, rates, FX & commodity regime engine
+- `/actions` — Corporate actions, IPO/QIP/FPO/OFS, capex & insider activity
+- `/watchlists` — Per-user sector, ticker & theme watchlists (Clerk-protected)
+- `/admin` & `/admin/calibration` — Supply-chain graph curation, bell tuner & FDE calibration
+
+## 3-Command Local Quickstart
+
+```bash
+# 1. Backend API
+cd backend && python -m venv .venv && .venv\Scripts\pip install -r requirements.txt && .venv\Scripts\uvicorn app.main:app --port 8000
+
+# 2. Background Worker (optional)
+cd backend && .venv\Scripts\python -m app.worker
+
+# 3. Frontend
+cd frontend && npm install && npm run dev
 ```
-npm install
-npm run dev
-```
 
-Tests: `.venv\Scripts\python -m pytest` from `backend/`.
+## Verification
 
-## Configuration
-
-Backend settings are environment variables prefixed `MI_` (or a `backend/.env` file), defined in `backend/app/config.py`. The frontend reads `NEXT_PUBLIC_API_URL` (default `http://127.0.0.1:8000`).
-
-### Database
-
-`MI_DATABASE_URL` selects the database. It defaults to a local SQLite file (`backend/data/app.db`), which needs no setup — the directory is created automatically on first run.
-
-For deployment, point it at Postgres:
-
-```
-MI_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME
-```
-
-This uses the `psycopg` (v3) driver, which is in `requirements.txt`. On a non-SQLite backend the engine enables `pool_pre_ping`, so a connection dropped by the server or a pooler is detected and replaced rather than failing the next request.
-
-**Never commit a real connection string.** Keep credentials in the deployment environment (or an uncommitted `backend/.env`); `.env` is git-ignored.
-
-### Database Migrations (Alembic)
-
-Database schema is managed with Alembic:
-
-- Apply pending migrations to head:
-  ```bash
-  alembic upgrade head
-  ```
-- Generate a new migration after changing models in `app/models.py`:
-  ```bash
-  alembic revision --autogenerate -m "describe_change"
-  ```
-The app runs `alembic upgrade head` automatically on startup.
-
-## Feeds
-
-Add or disable sources in `backend/feeds.json`; changes apply on the next backend start. Only the headline, a short snippet and the link are stored. Moneycontrol, Business Standard and PIB are disabled because they reject automated readers (HTTP 403).
+- Backend: `.venv\Scripts\python -m ruff check . && .venv\Scripts\python -m mypy app && .venv\Scripts\python -m pytest -q`
+- Frontend: `npm run lint && npx next typegen && npx tsc --noEmit && npm run build`
