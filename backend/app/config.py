@@ -40,7 +40,10 @@ class Settings(BaseSettings):
     filings_provider: str = "fake"
     filings_extract_pdfs: bool = False
     market_provider: str = "fake"
-    market_timeout_seconds: float = 20.0  # "fake" | "bse_rss" | "json"
+    market_timeout_seconds: float = 20.0
+    auth_provider: str = "fake"
+    clerk_jwks_url: str | None = None
+    clerk_issuer: str | None = None  # "fake" | "bse_rss" | "json"
     filings_bse_rss_url: str = "https://www.bseindia.com/data/xml/notices.xml"
     filings_json_url: str | None = None
     filings_timeout_seconds: float = 20.0

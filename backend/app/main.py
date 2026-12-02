@@ -821,10 +821,10 @@ def notifications(
     min_sig = float(_BELL_CONFIG["min_significance"])
     findings = _fetch_finding_notifications(session, 0, limit, min_sig)
     if watchlist_only:
-        from app.models import UserAccount, Watchlist
+        from app.auth import resolve_user_from_request
+        from app.models import Watchlist
 
-        ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
-        user = session.scalar(select(UserAccount).where(UserAccount.external_id == ext_id))
+        user = resolve_user_from_request(request, session, required=False)
         wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id)) if user else None
         if wl is not None:
             sectors = {s.lower() for s in json.loads(wl.sectors_json or "[]")}
@@ -867,10 +867,12 @@ def _get_or_create_user(session: Session, external_id: str) -> Any:
 @app.get("/api/watchlist")
 def get_watchlist(request: Request, session: SessionDep) -> dict[str, Any]:
     """Return the current user's watchlist (sectors, tickers, themes)."""
+    from app.auth import resolve_user_from_request
     from app.models import Watchlist
 
-    ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
-    user = _get_or_create_user(session, ext_id)
+    user = resolve_user_from_request(request, session, required=True)
+    assert user is not None
+    ext_id = user.external_id
     wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id))
     if wl is None:
         return {"user": ext_id, "sectors": [], "tickers": [], "themes": []}
@@ -887,10 +889,12 @@ def put_watchlist(
     payload: WatchlistPayload, request: Request, session: SessionDep
 ) -> dict[str, Any]:
     """Create or update the current user's watchlist."""
+    from app.auth import resolve_user_from_request
     from app.models import Watchlist
 
-    ext_id = request.headers.get("X-User-Id", "default").strip() or "default"
-    user = _get_or_create_user(session, ext_id)
+    user = resolve_user_from_request(request, session, required=True)
+    assert user is not None
+    ext_id = user.external_id
     wl = session.scalar(select(Watchlist).where(Watchlist.user_id == user.id))
     now = datetime.now(UTC).replace(tzinfo=None)
     if wl is None:
