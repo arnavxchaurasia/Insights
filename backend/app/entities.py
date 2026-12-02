@@ -176,3 +176,93 @@ def sync_instruments(session: Session, seed_path: Path | None = None) -> tuple[i
 
     session.commit()
     return (inserted, updated)
+
+
+def import_instruments_csv(session: Session, csv_text: str) -> tuple[int, int]:
+    """Import NSE/BSE equity-list CSV into instruments idempotently by ISIN."""
+    import csv
+    import io
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    now = datetime.now(UTC).replace(tzinfo=None)
+    inserted = 0
+    updated = 0
+
+    for raw_row in reader:
+        row = {str(k).strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+        isin = row.get("isin number") or row.get("isin") or ""
+        company_name = (
+            row.get("name of company") or row.get("company name") or row.get("company_name") or ""
+        )
+        if not isin or not company_name:
+            continue
+        nse_symbol = row.get("symbol") or row.get("nse symbol") or row.get("nse_symbol") or None
+        bse_code = row.get("bse code") or row.get("bse_code") or None
+        sector = row.get("sector") or row.get("canonical_sector") or None
+        mcap_raw = row.get("mcap cr") or row.get("mcap_cr") or ""
+        mcap_cr: float | None = None
+        if mcap_raw:
+            try:
+                mcap_cr = float(mcap_raw.replace(",", ""))
+            except ValueError:
+                mcap_cr = None
+        mcap_tier = "unknown"
+        if mcap_cr is not None:
+            if mcap_cr >= 20000:
+                mcap_tier = "large"
+            elif mcap_cr >= 5000:
+                mcap_tier = "mid"
+            elif mcap_cr >= 1000:
+                mcap_tier = "small"
+            else:
+                mcap_tier = "micro"
+
+        existing = session.scalar(select(Instrument).where(Instrument.isin == isin))
+        if existing is None:
+            session.add(
+                Instrument(
+                    isin=isin,
+                    nse_symbol=nse_symbol,
+                    bse_code=bse_code,
+                    company_name=company_name,
+                    canonical_sector=sector,
+                    mcap_tier=mcap_tier,
+                    mcap_cr=mcap_cr,
+                    aliases_json=json.dumps([company_name]),
+                    active=True,
+                    updated_at=now,
+                )
+            )
+            inserted += 1
+        else:
+            existing.nse_symbol = nse_symbol or existing.nse_symbol
+            existing.bse_code = bse_code or existing.bse_code
+            existing.company_name = company_name
+            if sector:
+                existing.canonical_sector = sector
+            if mcap_cr is not None:
+                existing.mcap_cr = mcap_cr
+                existing.mcap_tier = mcap_tier
+            existing.updated_at = now
+            updated += 1
+
+    session.commit()
+    return (inserted, updated)
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    from app.db import SessionLocal
+
+    parser = argparse.ArgumentParser(description="Import NSE/BSE equity-list CSV")
+    parser.add_argument("--csv", required=True, help="Path to equity-list CSV file")
+    args = parser.parse_args()
+    text = Path(args.csv).read_text(encoding="utf-8-sig")
+    with SessionLocal() as sess:
+        ins, upd = import_instruments_csv(sess, text)
+        print(f"Imported instruments: inserted={ins}, updated={upd}")

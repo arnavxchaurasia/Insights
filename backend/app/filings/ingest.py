@@ -71,12 +71,29 @@ def store_filings(
 def sync_filings(
     session: Session,
     provider: FilingsProvider | None = None,
+    *,
+    extract_pdfs: bool | None = None,
 ) -> int:
     """Fetch filings from configured (or injected) FilingsProvider and store new rows."""
+    from app.ai import get_llm_provider
+    from app.config import settings
+    from app.filings.pdf_extractor import process_filing_report
+
     prov = provider or get_filings_provider()
     records = prov.fetch_filings()
     inserted = store_filings(session, records)
     populate_actions_from_filings(session)
     populate_order_capex_from_filings(session)
     populate_insider_from_filings(session)
+    do_pdfs = settings.filings_extract_pdfs if extract_pdfs is None else extract_pdfs
+    if do_pdfs and inserted > 0:
+        llm = get_llm_provider()
+        recent = list(
+            session.scalars(
+                select(ExchangeFiling).order_by(ExchangeFiling.id.desc()).limit(inserted)
+            ).all()
+        )
+        for f in recent:
+            process_filing_report(session, f, llm)
+        session.commit()
     return inserted

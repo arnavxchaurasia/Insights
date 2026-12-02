@@ -44,6 +44,22 @@ def _to_naive_utc(dt: datetime) -> datetime:
 def classify_filing_category(headline: str, raw_category: str = "") -> str:
     """Deterministically classify an exchange filing into a canonical category."""
     blob = f"{headline} {raw_category}".lower()
+    if any(
+        kw in blob
+        for kw in (
+            "quarterly results",
+            "financial results",
+            "unaudited",
+            "audited",
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "investor presentation",
+            "earnings",
+        )
+    ):
+        return "financial_results"
     if any(kw in blob for kw in ("order", "award", "contract")):
         return "order_win"
     if any(kw in blob for kw in ("capex", "capacity", "commissioning", "expansion")):
