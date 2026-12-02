@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
+from functools import lru_cache
 
 import jwt
 from fastapi import HTTPException, Request
@@ -10,6 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import UserAccount
+
+
+@lru_cache(maxsize=4)
+def _get_jwk_client(jwks_url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(jwks_url)
 
 
 def _get_or_provision_user(session: Session, external_id: str) -> UserAccount:
@@ -62,7 +68,7 @@ def resolve_user_from_request(
         raise HTTPException(status_code=503, detail="Clerk JWKS URL not configured")
 
     try:
-        jwk_client = jwt.PyJWKClient(settings.clerk_jwks_url)
+        jwk_client = _get_jwk_client(settings.clerk_jwks_url)
         signing_key = jwk_client.get_signing_key_from_jwt(token)
         decode_kwargs: dict[str, object] = {
             "algorithms": ["RS256"],

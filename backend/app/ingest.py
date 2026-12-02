@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import feedparser
 import httpx
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .ai import (
     IMPACT_EVENT_TYPES,
@@ -220,7 +220,28 @@ def store_entries(
     # Uses the configured provider (defaults to the offline FakeProvider); never
     # crashes ingestion — tag_article degrades to "other", impact failures are dropped.
     tag_provider = provider or get_llm_provider()
+    skipped_cluster_ids: set[int] = set()
     for article in new:
+        cached_art = (
+            session.scalars(
+                select(Article)
+                .options(joinedload(Article.tag))
+                .where(Article.cluster_id == article.cluster_id, Article.tag.has())
+                .limit(1)
+            ).first()
+            if article.cluster_id
+            else None
+        )
+        if cached_art is not None and cached_art.tag is not None:
+            article.tag = ArticleTag(
+                event_type=cached_art.tag.event_type,
+                sectors_json=cached_art.tag.sectors_json,
+                companies_json=cached_art.tag.companies_json,
+                created_at=now,
+            )
+            skipped_cluster_ids.add(id(article))
+            continue
+
         result = tag_article(tag_provider, article.title, article.summary)
         article.tag = ArticleTag(
             event_type=result.event_type,
@@ -255,11 +276,18 @@ def store_entries(
 
     # 3. Layer 1 specialized signal extractors + telemetry (AgentRun / LlmDeadLetter).
     for article in new:
-        for agent_name, extractor, model_cls in (
-            ("demand_radar", extract_demand_signal, DemandSignal),
-            ("policy_agent", extract_policy_signal, PolicySignal),
-            ("credit_trade", extract_credit_trade_signal, CreditTradeSignal),
-        ):
+        if id(article) in skipped_cluster_ids:
+            continue
+        ev_type = article.tag.event_type if article.tag is not None else "other"
+        routed: list[tuple[str, Any, Any]] = []
+        if ev_type in {"policy", "macro"}:
+            routed.append(("policy_agent", extract_policy_signal, PolicySignal))
+        if ev_type in {"govt_capex", "commodity", "flows", "earnings"}:
+            routed.append(("demand_radar", extract_demand_signal, DemandSignal))
+        if ev_type in {"policy", "macro", "corporate_action"}:
+            routed.append(("credit_trade", extract_credit_trade_signal, CreditTradeSignal))
+
+        for agent_name, extractor, model_cls in routed:
             try:
                 sig = extractor(tag_provider, article.title, article.summary)
                 status = "ok" if sig is not None else "empty"

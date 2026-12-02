@@ -4,22 +4,35 @@ import logging
 import signal
 import time
 
+from app.ai.synthesis import synthesize_findings
 from app.config import settings
 from app.db import SessionLocal
 from app.filings.ingest import sync_filings
 from app.ingest import run_ingest, sync_sources
+from app.macro.provider import FredCsvMarketProvider, upsert_ticks
+from app.retention_worker import run_compaction
 
 log = logging.getLogger("app.worker")
 
 
-def run_once() -> None:
-    """Run one synchronous ingestion + filings pass."""
+def run_once(run_maintenance: bool = False) -> None:
+    """Run one synchronous ingestion, filings, synthesis, and optional maintenance pass."""
     with SessionLocal() as session:
         sync_sources(session)
     run_ingest()
     if settings.filings_provider != "fake":
         with SessionLocal() as session:
             sync_filings(session)
+    with SessionLocal() as session:
+        synthesize_findings(session)
+    if run_maintenance:
+        if settings.market_provider != "fake":
+            ticks = FredCsvMarketProvider().fetch_ticks()
+            if ticks:
+                with SessionLocal() as session:
+                    upsert_ticks(session, ticks)
+        with SessionLocal() as session:
+            run_compaction(session)
 
 
 def main() -> None:

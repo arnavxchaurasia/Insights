@@ -736,10 +736,41 @@ def _fetch_new(since_id: int) -> list[dict]:
         return _fetch_notifications(session, since_id, 50, newest_first=False)
 
 
-_BELL_CONFIG: dict[str, Any] = {
+_DEFAULT_BELL_CONFIG: dict[str, Any] = {
     "min_significance": 0.6,
     "cooldown_seconds": 300,
 }
+
+
+def _load_bell_config(session: Session) -> dict[str, Any]:
+    from app.models import SystemSetting
+
+    row = session.get(SystemSetting, "bell_config")
+    if row is None:
+        return dict(_DEFAULT_BELL_CONFIG)
+    try:
+        data = json.loads(row.value_json or "{}")
+        return {
+            "min_significance": float(data.get("min_significance", 0.6)),
+            "cooldown_seconds": int(data.get("cooldown_seconds", 300)),
+        }
+    except Exception:
+        return dict(_DEFAULT_BELL_CONFIG)
+
+
+def _save_bell_config(session: Session, cfg: dict[str, Any]) -> dict[str, Any]:
+    from app.models import SystemSetting
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    row = session.get(SystemSetting, "bell_config")
+    if row is None:
+        row = SystemSetting(key="bell_config", value_json=json.dumps(cfg), updated_at=now)
+        session.add(row)
+    else:
+        row.value_json = json.dumps(cfg)
+        row.updated_at = now
+    session.commit()
+    return cfg
 
 
 def _fetch_finding_notifications(
@@ -793,20 +824,22 @@ def get_macro(session: SessionDep) -> dict[str, Any]:
 
 
 @app.get("/api/admin/bell-config", dependencies=[Depends(require_admin)])
-def get_bell_config() -> dict[str, Any]:
+def get_bell_config(session: SessionDep) -> dict[str, Any]:
     """Return current Smart SSE Bell threshold and cooldown settings."""
-    return dict(_BELL_CONFIG)
+    return _load_bell_config(session)
 
 
 @app.post("/api/admin/bell-config", dependencies=[Depends(require_admin)])
 def update_bell_config(
+    session: SessionDep,
     min_significance: float = Query(default=0.6, ge=0.0, le=1.0),
     cooldown_seconds: int = Query(default=300, ge=0, le=86400),
 ) -> dict[str, Any]:
     """Update Smart SSE Bell threshold and cooldown settings."""
-    _BELL_CONFIG["min_significance"] = min_significance
-    _BELL_CONFIG["cooldown_seconds"] = cooldown_seconds
-    return dict(_BELL_CONFIG)
+    return _save_bell_config(
+        session,
+        {"min_significance": min_significance, "cooldown_seconds": cooldown_seconds},
+    )
 
 
 @app.get("/api/notifications")
@@ -818,7 +851,7 @@ def notifications(
 ) -> dict:
     """Findings-first notification items for the bell panel, plus the current max id."""
     items = _fetch_notifications(session, 0, limit, newest_first=True)
-    min_sig = float(_BELL_CONFIG["min_significance"])
+    min_sig = float(_load_bell_config(session)["min_significance"])
     findings = _fetch_finding_notifications(session, 0, limit, min_sig)
     if watchlist_only:
         from app.auth import resolve_user_from_request
@@ -933,16 +966,19 @@ async def stream(request: Request, since_id: Annotated[int, Query(ge=0)] = 0) ->
                 last_id = row["id"]
                 yield f"event: article\ndata: {json.dumps(row, ensure_ascii=False)}\n\n"
             now_ts = asyncio.get_running_loop().time()
-            cooldown = int(_BELL_CONFIG["cooldown_seconds"])
-            if now_ts - last_finding_ts >= cooldown:
-                min_sig = float(_BELL_CONFIG["min_significance"])
-                with SessionLocal() as s:
+            with SessionLocal() as s:
+                cfg = _load_bell_config(s)
+                cooldown = int(cfg["cooldown_seconds"])
+                if now_ts - last_finding_ts >= cooldown:
+                    min_sig = float(cfg["min_significance"])
                     new_findings = _fetch_finding_notifications(s, last_finding_id, 5, min_sig)
-                if new_findings:
-                    last_finding_id = max(f["id"] for f in new_findings)
-                    last_finding_ts = now_ts
-                    for f_row in reversed(new_findings):
-                        yield f"event: finding\ndata: {json.dumps(f_row, ensure_ascii=False)}\n\n"
+                else:
+                    new_findings = []
+            if new_findings:
+                last_finding_id = max(f["id"] for f in new_findings)
+                last_finding_ts = now_ts
+                for f_row in reversed(new_findings):
+                    yield f"event: finding\ndata: {json.dumps(f_row, ensure_ascii=False)}\n\n"
             yield ": keepalive\n\n"
             await asyncio.sleep(settings.sse_poll_seconds)
 

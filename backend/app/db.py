@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -30,10 +30,21 @@ def make_engine(database_url: str) -> Engine:
     so a connection dropped by the server or a pooler is detected and replaced
     instead of surfacing as a stale-connection error on the next request.
     """
+    url = make_url(database_url)
     kwargs: dict[str, Any] = {}
-    if make_url(database_url).get_backend_name() != "sqlite":
+    if url.get_backend_name() != "sqlite":
         kwargs["pool_pre_ping"] = True
-    return create_engine(database_url, **kwargs)
+    eng = create_engine(database_url, **kwargs)
+    if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
+
+        @event.listens_for(eng, "connect")
+        def _set_sqlite_wal(dbapi_conn: Any, _conn_record: Any) -> None:
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            cursor.execute("PRAGMA busy_timeout=5000;")
+            cursor.close()
+
+    return eng
 
 
 prepare_sqlite_dir(settings.database_url)

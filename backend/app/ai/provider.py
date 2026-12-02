@@ -51,12 +51,27 @@ class OpenAICompatibleProvider(LLMProvider):
             "temperature": 0.0,
         }
 
-        if self._client is not None:
-            response = self._client.post(url, headers=headers, json=payload)
-        else:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.post(url, headers=headers, json=payload)
+        import time
 
+        response: httpx.Response | None = None
+        for attempt in range(3):
+            if self._client is not None:
+                response = self._client.post(url, headers=headers, json=payload)
+            else:
+                with httpx.Client(timeout=self.timeout) as client:
+                    response = client.post(url, headers=headers, json=payload)
+            if response.status_code not in (429, 503) or attempt == 2:
+                break
+            retry_after = response.headers.get("Retry-After")
+            delay = float(2**attempt)
+            if retry_after:
+                try:
+                    delay = min(10.0, max(0.0, float(retry_after)))
+                except ValueError:
+                    pass
+            time.sleep(min(10.0, delay))
+
+        assert response is not None
         if response.status_code != 200:
             raise RuntimeError(
                 f"LLM API request failed with status {response.status_code}: {response.text}"

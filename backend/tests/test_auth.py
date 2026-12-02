@@ -58,3 +58,10 @@ def test_auth_fake_and_clerk_rs256(monkeypatch: MonkeyPatch) -> None:
     assert len(res_ok.json()["user"]) == 32
     with SessionLocal() as _:
         pass
+
+    from app.auth import _get_jwk_client
+
+    _get_jwk_client.cache_clear()
+    c1 = _get_jwk_client("https://example.clerk.accounts.dev/.well-known/jwks.json")
+    c2 = _get_jwk_client("https://example.clerk.accounts.dev/.well-known/jwks.json")
+    assert c1 is c2

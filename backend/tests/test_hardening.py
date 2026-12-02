@@ -30,3 +30,31 @@ def test_worker_run_once_invokes_run_ingest(monkeypatch: MonkeyPatch) -> None:
     )
     worker.run_once()
     assert called["ingest"] == 1
+
+
+def test_openai_provider_429_retry() -> None:
+    import httpx
+
+    from app.ai.provider import OpenAICompatibleProvider
+
+    attempts = {"n": 0}
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"ok": true}'}}]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        prov = OpenAICompatibleProvider(
+            base_url="https://api.example.com/v1",
+            model="test-model",
+            api_key="test-key",
+            client=client,
+        )
+        out = prov.complete("sys", "user")
+        assert '"ok": true' in out
+        assert attempts["n"] == 2
